@@ -25,12 +25,12 @@ Nothing here is a claim of certification or compliance. "Code" means the reposit
 - Operations: fail-fast configuration, readiness/liveness, graceful shutdown, migration CLI with advisory lock, encrypted backups + verified restore.
 
 ## C. Known gaps before real money (Code work remaining)
-1. **Object storage**: uploads use a local directory (single host). Implement an S3-compatible adapter with SSE and presigned access.
+1. ~~Object storage~~ **Done**: S3-compatible adapter (`S3_BUCKET`, SSE AES256/KMS; files are also envelope-encrypted by the app). Presigned direct download is intentionally not used: downloads stream through authorized routes. Still to do: bucket policy (block public access, versioning, lifecycle) on your infra.
 2. **CSP nonces**: `script-src` still needs `'unsafe-inline'` for Next.js bootstrap + the theme-init script; move to per-request nonces.
 3. **Malware scanning**: replace the heuristic with ClamAV/ICAP; quarantine workflow exists.
 4. **Provider adapters**: SATIM/bank/issuer/screening/shipping/e-commerce connectors are not implemented (only sandboxes).
-5. **Observability**: OpenTelemetry traces, Prometheus metrics, alerting rules (queue lag, failed deliveries, reconciliation backlog, audit-chain verification job).
-6. **Scheduled integrity jobs**: run `verifyAuditChain()` and a ledger-vs-partner reconciliation daily and alert.
+5. **Observability** (partial): `GET /api/metrics` (Prometheus, `METRICS_TOKEN`) exposes audit-chain, ledger-balance, email-queue lag and webhook backlog gauges. Still to do: OpenTelemetry traces and alert rules on those gauges.
+6. **Scheduled integrity jobs** (partial): daily audit-chain + ledger-balance check alerts staff (`integrity.failed`). Still to do: ledger-vs-partner reconciliation (needs a real partner).
 7. **Team management UI** (merchant members, invitations), passkeys/WebAuthn, phone OTP, device names in the session list.
 8. **Redis/Temporal**: background jobs run in-process (safe for several replicas, but without durable workflow tooling).
 9. **Penetration-test findings** will add to this list.

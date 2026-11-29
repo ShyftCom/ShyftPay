@@ -160,3 +160,8 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - Admin: `/admin/status` (perm `site:manage`: super_admin, platform_admin) opens/updates incidents; audited. Tables `status_incidents`, `status_updates`.
 - Honesty rules: every regulated product has a sandbox caveat; no certification/compliance claims; no contact address/phone published until a legal entity exists.
 - Tests: `tests/site.test.ts`. Note: restart `next dev` after schema changes (migration runs at init).
+
+## S3 storage + integrity (done)
+- `src/lib/storage.ts` is now async with an S3-compatible backend (SSE, prefix, test hook); callers updated; env checks for S3.
+- `src/lib/integrity.ts` daily audit-chain/ledger check with deduped staff alert; `GET /api/metrics` Prometheus gauges (token-gated). Tests: `storage.test.ts`, `integrity.test.ts`.
+- Remaining checklist gaps: CSP nonces (touches design-session layout), ClamAV, provider adapters, OTel traces, team UI/passkeys, durable workflows.

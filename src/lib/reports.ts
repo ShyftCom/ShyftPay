@@ -118,7 +118,7 @@ export async function runSchedules(now = new Date()) {
   for (const s of due) {
     const claim = await q("update scheduled_reports set next_run_at=$3, last_run_at=$2 where id=$1 and next_run_at=$4 returning id", [s.id, now.toISOString(), nextRun(s.frequency, now).toISOString(), s.next_run_at]); if (!claim.length) continue; // another worker took it
     const range = periodRange(s.period, now); const out = await generate(s.report_key, { orgId: s.org_id, range, includePii: false }, s.format);
-    const key = randomUUID(); const { blob, dekEnc } = encryptFile(out.data); putObject(key, blob);
+    const key = randomUUID(); const { blob, dekEnc } = encryptFile(out.data); await putObject(key, blob);
     const run = (await q<{ id: string }>("insert into report_runs(org_id,schedule_id,report_key,period_from,period_to,format,rows,size,storage_key,dek_enc) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id", [s.org_id, s.id, s.report_key, range.from.toISOString(), range.to.toISOString(), s.format, out.rows, out.data.length, key, dekEnc]))[0].id;
     await notifyOrg(s.org_id, { category: "billing", template: "report_ready", data: { name: s.name, rows: out.rows }, url: `/dashboard/reports`, dedupeKey: `report:${run}`, inApp: { title: `Rapport prêt : ${s.name}`, body: `${out.rows} lignes` } }); n++;
   }
@@ -128,5 +128,5 @@ export async function readRun(viewer: { kind: "merchant"; orgId: string; role: s
   const r = (await q<{ org_id: string | null; report_key: string; format: Format; storage_key: string; dek_enc: string; period_from: string; period_to: string }>("select * from report_runs where id=$1", [id]))[0]; if (!r) return null;
   if (viewer.kind === "merchant" ? r.org_id !== viewer.orgId || !can(viewer.role, "reports:view") : !can(viewer.role, "analytics:export")) return null;
   await audit({ actorId: viewer.id, role: viewer.role, action: "report.run_downloaded", resource: "report_run", resourceId: id });
-  return { data: decryptFile(getObject(r.storage_key), r.dek_enc), mime: MIME[r.format], filename: `${r.report_key}-${new Date(r.period_from).toISOString().slice(0, 10)}.${r.format}` };
+  return { data: decryptFile(await getObject(r.storage_key), r.dek_enc), mime: MIME[r.format], filename: `${r.report_key}-${new Date(r.period_from).toISOString().slice(0, 10)}.${r.format}` };
 }

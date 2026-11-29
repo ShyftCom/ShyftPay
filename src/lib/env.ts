@@ -12,7 +12,8 @@ export function checkEnv(env: Record<string, string | undefined> = process.env) 
     if (!env.EMAIL_PROVIDER || env.EMAIL_PROVIDER === "none") warnings.push("No email provider: verification, reset and notification emails will stay queued");
     if (env.EMAIL_PROVIDER === "brevo" && !env.EMAIL_WEBHOOK_SECRET) warnings.push("EMAIL_WEBHOOK_SECRET missing: bounce/complaint callbacks are rejected");
     if (!env.BANKING_PROVIDER) warnings.push("No banking partner: bank linking and transfers are disabled"); if (!env.CARD_ISSUER) warnings.push("No card issuer: card issuing is disabled"); if (!env.SCREENING_PROVIDER) warnings.push("No sanctions/PEP screening provider: merchants cannot be marked clear");
-    if (!env.UPLOAD_DIR) warnings.push("UPLOAD_DIR not set: documents are stored in .data/uploads (use a persistent encrypted volume or object storage)");
+    if (env.S3_BUCKET) { need(!env.S3_ENDPOINT || /^https:\/\//.test(env.S3_ENDPOINT), "S3_ENDPOINT must be https"); need(!env.S3_SSE || ["AES256", "aws:kms"].includes(env.S3_SSE), "S3_SSE must be AES256 or aws:kms"); }
+    else if (!env.UPLOAD_DIR) warnings.push("UPLOAD_DIR not set: documents are stored in .data/uploads (use a persistent encrypted volume or object storage)");
     if (env.DATABASE_URL && !/sslmode=(require|verify)/.test(env.DATABASE_URL) && !env.PGSSLMODE && !/@(localhost|127\.0\.0\.1|postgres|db)[:/]/.test(env.DATABASE_URL)) warnings.push("Database connection does not enforce TLS (add sslmode=require)");
   } else if (env.DATABASE_URL && !env.APP_ENC_KEY) warnings.push("APP_ENC_KEY not set: a development key file will be used");
   return { ok: errors.length === 0, errors, warnings, production: prod };

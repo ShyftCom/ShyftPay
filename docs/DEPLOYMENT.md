@@ -24,3 +24,7 @@
 
 ## Observability
 Structured JSON logs with redaction (`src/lib/log.ts`). Health endpoints for orchestrators. OpenTelemetry/Prometheus exporters are **not wired yet** (checklist).
+
+## Object storage and metrics
+- Set `S3_BUCKET` (+ `S3_REGION`, `S3_ENDPOINT`/`S3_FORCE_PATH_STYLE=1` for MinIO/R2/Scaleway, `S3_SSE`, `S3_KMS_KEY_ID`, `S3_PREFIX`). Credentials: standard `AWS_*` variables or an instance role limited to Put/GetObject. Without `S3_BUCKET`, `UPLOAD_DIR` (single host) is used.
+- Set `METRICS_TOKEN` to enable `GET /api/metrics` (Bearer auth); scrape it with Prometheus and alert on `shyftpay_audit_chain_ok == 0`, `shyftpay_ledger_balanced == 0`, rising `shyftpay_email_queue_lag_seconds` and `shyftpay_webhook_dead`.
