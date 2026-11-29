@@ -1,3 +1,4 @@
+import "material-symbols/outlined.css";
 import "./globals.css";
 import type { ReactNode } from "react";
 import { Inter, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";

@@ -8,6 +8,7 @@ import { createSession, destroySession, hashPassword, requireUser, requireStepUp
 import { verifyTotp, hashCode, newSecret, otpauth, newRecoveryCodes } from "@/lib/totp";
 import { encrypt, decrypt } from "@/lib/crypto";
 import { LANGS } from "@/lib/i18n";
+import { safeNext } from "@/lib/redirect";
 import { notifyUser } from "@/lib/notify";
 import { sendVerification } from "@/lib/authmail";
 import { audit } from "@/lib/audit";
@@ -20,7 +21,7 @@ export async function login(fd: FormData) {
   const p = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(Object.fromEntries(fd));
   if (!p.success) redirect("/login?e=Identifiants invalides");
   const ip = (await headers()).get("x-forwarded-for") ?? "local";
-  if (!throttle(`${ip}:${p.data.email.toLowerCase()}`)) redirect("/login?e=Trop de tentatives, réessayez plus tard");
+  if (!(await throttle(`${ip}:${p.data.email.toLowerCase()}`))) redirect("/login?e=Trop de tentatives, réessayez plus tard");
   const u = (await q<{ id: string; password_hash: string; kind: string; role: string }>("select id,password_hash,kind,role from users where email=$1", [p.data.email.toLowerCase()]))[0];
   const ok = u ? await verifyPassword(u.password_hash, p.data.password) : (await verifyPassword("$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21l$ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teQ", "x"), false);
   if (!u || !ok) { await audit({ action: "auth.login_failed", meta: { email: p.data.email } }); redirect("/login?e=Identifiants invalides"); }
@@ -170,7 +171,7 @@ async function checkSecondFactor(userId: string, code: string): Promise<boolean>
 }
 export async function verifyLoginMfa(fd: FormData) {
   const u = await getPending(); if (!u) redirect("/login");
-  if (!throttle(`mfa:${u.sid}`, 5, 10 * 60_000)) { await destroySession(); await audit({ actorId: u.id, action: "auth.mfa_lockout" }); redirect("/login?e=" + clean("Trop de tentatives, réessayez plus tard")); }
+  if (!(await throttle(`mfa:${u.sid}`, 5, 10 * 60_000))) { await destroySession(); await audit({ actorId: u.id, action: "auth.mfa_lockout" }); redirect("/login?e=" + clean("Trop de tentatives, réessayez plus tard")); }
   if (!(await checkSecondFactor(u.id, String(fd.get("code") ?? "")))) { await audit({ actorId: u.id, action: "auth.mfa_failed" }); redirect("/login/mfa?e=1"); }
   await q("update sessions set mfa_ok=true, mfa_at=now() where id=$1", [u.sid]);
   await audit({ actorId: u.id, role: u.role, action: "auth.login" });
@@ -211,8 +212,8 @@ export async function disableMfa(fd: FormData) {
 }
 export async function stepUp(fd: FormData) {
   const u = await getUser(); if (!u) redirect("/login");
-  const next = /^\/(admin|dashboard|security)[\w\-/]*$/.test(String(fd.get("next"))) ? String(fd.get("next")) : "/security";
-  if (!throttle(`stepup:${u.sid}`, 5, 10 * 60_000)) redirect(`/security/stepup?next=${encodeURIComponent(next)}&e=1`);
+  const next = safeNext(fd.get("next"));
+  if (!(await throttle(`stepup:${u.sid}`, 5, 10 * 60_000))) redirect(`/security/stepup?next=${encodeURIComponent(next)}&e=1`);
   if (!(await checkSecondFactor(u.id, String(fd.get("code") ?? "")))) { await audit({ actorId: u.id, action: "auth.stepup_failed" }); redirect(`/security/stepup?next=${encodeURIComponent(next)}&e=1`); }
   await q("update sessions set mfa_at=now() where id=$1", [u.sid]);
   await audit({ actorId: u.id, role: u.role, action: "auth.stepup_ok" });

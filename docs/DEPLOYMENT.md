@@ -1,0 +1,26 @@
+# Deployment guide
+
+> Status: the stack below was **verified locally against PostgreSQL 17 in production mode** (`scripts/smoke-local.sh`, `scripts/test-pg.sh`, backup/restore rehearsal). The Docker image and CI workflows are provided but were **not executed** in the authoring environment (no Docker/GitHub there).
+
+## Architecture
+- **App**: Next.js 15 (standalone output), stateless. Several replicas are safe: background jobs claim work with row leases, compare-and-set updates and unique keys.
+- **Database**: PostgreSQL ≥ 15 (tested on 17). Required in production (`DATABASE_URL`); embedded PGlite is development-only and refused.
+- **Files**: KYB documents, ticket attachments and generated reports are envelope-encrypted (AES-256-GCM, per-file key wrapped by `APP_ENC_KEY`) and written to `UPLOAD_DIR`. **Single-host limitation**: this is a local directory — use a persistent encrypted volume. An S3-compatible adapter is not implemented yet (see checklist).
+- **TLS / WAF / DDoS**: terminate in front of the app (reverse proxy or load balancer). The app sets HSTS, CSP, framing and isolation headers but does not terminate TLS.
+- **Secrets**: `APP_ENC_KEY` must come from a KMS/HSM-backed secret store. It is never part of backups.
+
+## First deployment
+1. Create two DB roles: the **owner** (runs migrations) and **`shyftpay_app`** (runtime). `scripts/db-roles.sql` creates the latter with no DDL rights and no UPDATE/DELETE on append-only evidence (audit log, ledger, risk events, consents, ticket/KYB history).
+2. Apply schema + roles: `MIGRATE_DATABASE_URL=<owner url> APP_DB_PASSWORD=<pw> npm run migrate` (or the compose `migrate` job). Re-run after every release; it is idempotent and takes an advisory lock.
+3. Set the environment from `.env.example`. Start the app: it validates configuration and **exits** on errors (missing key, non-https origin, sandbox providers, dev variables).
+4. Check `GET /api/ready` (database, migrations, configuration) and `GET /api/health` (liveness).
+5. Create the first staff account through a controlled, audited bootstrap (there are intentionally **no default credentials**; the dev seed is disabled in production). MFA enrolment is forced on first login.
+
+## Release
+`npm run verify` (typecheck → tests → build), CI (tests on PGlite and PostgreSQL, production smoke, audit, SBOM, secret/vulnerability scans), build image, run `migrate`, roll replicas. SIGTERM drains jobs and closes the pool within `SHUTDOWN_GRACE_MS`.
+
+## Backups and recovery
+`scripts/backup.sh` (encrypted `pg_dump`, SHA-256 manifest, retention) and `scripts/restore-test.sh` (restores into a temporary database and checks: ledger balanced, journal entries balanced, no over-refunds, audit hash chain intact, migration recorded, invoice numbering). Schedule both; alert on failure. For point-in-time recovery enable WAL archiving on the database service (managed Postgres: enable PITR). Proposed objectives (to be agreed): RPO ≤ 15 min with WAL archiving, RTO ≤ 4 h.
+
+## Observability
+Structured JSON logs with redaction (`src/lib/log.ts`). Health endpoints for orchestrators. OpenTelemetry/Prometheus exporters are **not wired yet** (checklist).

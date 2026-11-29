@@ -14,7 +14,12 @@ create table if not exists refunds(id uuid primary key default gen_random_uuid()
 create table if not exists ledger_accounts(id uuid primary key default gen_random_uuid(), code text unique not null, name text not null, type text not null check (type in ('asset','liability','revenue','expense')));
 create table if not exists journal_entries(id uuid primary key default gen_random_uuid(), ref text unique not null, memo text, created_at timestamptz not null default now());
 create table if not exists journal_lines(id uuid primary key default gen_random_uuid(), entry_id uuid not null references journal_entries(id), account_id uuid not null references ledger_accounts(id), debit bigint not null default 0 check (debit >= 0), credit bigint not null default 0 check (credit >= 0), check ((debit = 0) <> (credit = 0)));
-create table if not exists audit_logs(id bigserial primary key, actor_id uuid, actor_role text, action text not null, resource text, resource_id text, meta jsonb, prev_hash text, hash text not null, created_at timestamptz not null default now());
+create table if not exists audit_logs(id bigserial primary key, actor_id uuid, actor_role text, action text not null, resource text, resource_id text, meta jsonb, prev_hash text, hash text not null, created_at timestamptz not null default now(), v int not null default 2, seq bigint);
+alter table audit_logs add column if not exists v int not null default 1;
+alter table audit_logs add column if not exists seq bigint;
+alter table audit_logs alter column v set default 2;
+create table if not exists rate_limits(key text not null, window_start timestamptz not null, n int not null default 1, primary key(key, window_start));
+create index if not exists rate_limits_old on rate_limits(window_start);
 create table if not exists feature_flags(key text primary key, enabled boolean not null default false, locked boolean not null default false, description text);
 alter table payments add column if not exists category text not null default 'physical';
 create table if not exists protection_policies(id uuid primary key default gen_random_uuid(), category text not null, version int not null default 1, days int not null check (days >= 0), active boolean not null default true, unique(category, version));
@@ -131,10 +136,21 @@ create or replace trigger ticket_events_immutable before update or delete on tic
 create or replace trigger ticket_att_nodelete before delete on ticket_attachments for each row execute function forbid_mutation();
 create table if not exists scheduled_reports(id uuid primary key default gen_random_uuid(), org_id uuid not null references organizations(id), name text not null, report_key text not null, period text not null check (period in ('last_7d','last_30d','last_month')), frequency text not null check (frequency in ('weekly','monthly')), format text not null check (format in ('csv','xlsx','pdf')), active boolean not null default true, next_run_at timestamptz not null, last_run_at timestamptz, created_by uuid, created_at timestamptz not null default now());
 create table if not exists report_runs(id uuid primary key default gen_random_uuid(), org_id uuid references organizations(id), schedule_id uuid references scheduled_reports(id), report_key text not null, period_from timestamptz not null, period_to timestamptz not null, format text not null, rows int not null, size int not null, storage_key text not null, dek_enc text not null, created_at timestamptz not null default now());
+create table if not exists status_incidents(id uuid primary key default gen_random_uuid(), title text not null, body text, severity text not null check (severity in ('info','minor','major')), status text not null default 'investigating' check (status in ('investigating','identified','monitoring','resolved')), started_at timestamptz not null default now(), resolved_at timestamptz, created_by uuid, created_at timestamptz not null default now());
+create table if not exists status_updates(id bigserial primary key, incident_id uuid not null references status_incidents(id), status text not null, body text not null, created_at timestamptz not null default now());
 create or replace trigger jl_immutable before update or delete on journal_lines for each row execute function forbid_mutation();
 create or replace trigger je_immutable before update or delete on journal_entries for each row execute function forbid_mutation();
 create or replace trigger ke_immutable before update or delete on kyb_events for each row execute function forbid_mutation();
 create or replace trigger kd_nodelete before delete on kyb_documents for each row execute function forbid_mutation();
+create or replace function audit_chain() returns trigger as $$ declare prev text; last_seq bigint; begin
+  perform pg_advisory_xact_lock(7342001);
+  select hash, coalesce(seq, id) into prev, last_seq from audit_logs order by coalesce(seq, id) desc limit 1; -- chain order = order of lock acquisition, not of id assignment
+  NEW.seq := coalesce(last_seq, 0) + 1;
+  NEW.prev_hash := coalesce(prev, 'genesis');
+  NEW.hash := encode(sha256(convert_to(concat_ws('|', NEW.prev_hash, NEW.actor_id::text, NEW.actor_role, NEW.action, NEW.resource, NEW.resource_id, NEW.meta::text, to_char(NEW.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US')), 'UTF8')), 'hex');
+  return NEW; end $$ language plpgsql;
+drop trigger if exists al_chain on audit_logs;
+create trigger al_chain before insert on audit_logs for each row execute function audit_chain();
 create or replace trigger al_immutable before update or delete on audit_logs for each row execute function forbid_mutation();
 create or replace function check_balanced() returns trigger as $$ declare d bigint; begin
   select coalesce(sum(debit),0) - coalesce(sum(credit),0) into d from journal_lines where entry_id = NEW.entry_id;

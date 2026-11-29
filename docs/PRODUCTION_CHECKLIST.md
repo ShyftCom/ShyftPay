@@ -1,0 +1,36 @@
+# Production readiness checklist
+
+Nothing here is a claim of certification or compliance. "Code" means the repository implements a control; "External" means it needs a decision, contract or assessment that software cannot provide. **Live financial flags stay locked until every External item for the capability is closed.**
+
+## A. Gates from the master prompt (section 45) — all External, all OPEN
+| Gate | Status | Notes |
+|---|---|---|
+| Legal authorization / regulatory classification (Banque d’Algérie, PSP regime, Regulation 25-02) | OPEN | Counsel opinion needed; the non-custodial model does not exempt licensing |
+| Banking agreements, SATIM / GIE Monétique approval, certification | OPEN | No provider adapters exist yet; sandbox only |
+| Card issuing authorization | OPEN | Sandbox issuer only (test cards) |
+| Settlement and buyer-protection agreements with the financial partner | OPEN | Protection windows are configurable defaults, not legal terms |
+| Privacy / data residency (Law 18-07) and hosting choice | OPEN | Retention default (10 y) must be validated |
+| Independent security assessment + penetration test | OPEN | Not performed |
+| PCI DSS assessment | OPEN | Card data is never collected or stored; confirm scope with a QSA |
+| Reconciliation testing with real partner files | OPEN | Needs partner data |
+| Incident response readiness / on-call | OPEN | See RUNBOOK.md (draft) |
+| Backup restoration test in the target environment | PARTIAL | Rehearsed locally; repeat on production infrastructure |
+
+## B. Technical controls implemented (Code)
+- AuthN/Z: Argon2id, hashed server-side sessions (`__Host-` cookie in production), DB-backed rate limits, mandatory MFA for staff, step-up for sensitive actions, granular RBAC with invariants tested (no role can create+approve financial instructions).
+- Data: AES-256-GCM envelope encryption for sensitive fields/files, blind indexes, masked exports, least-privilege DB role, append-only evidence enforced by triggers **and** grants, hash-chained audit log verified by `verifyAuditChain()` and the restore test.
+- Money: integer minor units, balanced immutable ledger (DB-enforced), idempotency keys, compare-and-set state transitions; race conditions tested on real PostgreSQL (`npm run test:pg`).
+- Web: strict CSP (no eval in production), HSTS preload, SameSite cookies, same-origin checks on upload routes, open-redirect guard, SSRF-safe webhooks, CSV formula-injection guard.
+- Supply chain: lockfile, `npm audit` clean (production), CI audit/SBOM/secret/image scans (configured, not yet run in CI), Dependabot.
+- Operations: fail-fast configuration, readiness/liveness, graceful shutdown, migration CLI with advisory lock, encrypted backups + verified restore.
+
+## C. Known gaps before real money (Code work remaining)
+1. **Object storage**: uploads use a local directory (single host). Implement an S3-compatible adapter with SSE and presigned access.
+2. **CSP nonces**: `script-src` still needs `'unsafe-inline'` for Next.js bootstrap + the theme-init script; move to per-request nonces.
+3. **Malware scanning**: replace the heuristic with ClamAV/ICAP; quarantine workflow exists.
+4. **Provider adapters**: SATIM/bank/issuer/screening/shipping/e-commerce connectors are not implemented (only sandboxes).
+5. **Observability**: OpenTelemetry traces, Prometheus metrics, alerting rules (queue lag, failed deliveries, reconciliation backlog, audit-chain verification job).
+6. **Scheduled integrity jobs**: run `verifyAuditChain()` and a ledger-vs-partner reconciliation daily and alert.
+7. **Team management UI** (merchant members, invitations), passkeys/WebAuthn, phone OTP, device names in the session list.
+8. **Redis/Temporal**: background jobs run in-process (safe for several replicas, but without durable workflow tooling).
+9. **Penetration-test findings** will add to this list.

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { q, num } from "@/lib/db";
 import { seed } from "@/lib/seed";
-import { pg } from "@/lib/db";
 import { createPayment, confirmPayment } from "@/lib/payments";
 import { addShipment, recordShipmentEvent, openDispute, resolveDispute, requestSettlement, confirmSettlement, accelerateProtection, eligibility } from "@/lib/protection";
 import { trialBalance } from "@/lib/ledger";
@@ -13,7 +12,7 @@ beforeAll(async () => {
   org = (await q<{ id: string }>("insert into organizations(name,status) values('T','verified') returning id"))[0].id;
   await q("insert into feature_flags(key,enabled,locked) values('sandbox_provider',true,false) on conflict do nothing");
   await q("insert into protection_policies(category,version,days) values('physical',1,7),('electronics',1,14) on conflict do nothing");
-  void seed; void pg;
+  void seed;
 });
 async function paidOrder(amount = 100000, category = "physical") {
   const pid = await createPayment(org, { amount, category }); await confirmPayment(pid, "0000000000000001");

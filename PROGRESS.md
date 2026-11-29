@@ -129,6 +129,21 @@
 - Tests: 148 passing (16 new). Browser-verified: analytics with comparison + charts, CSV masked emails, PII option for owner, platform report refused for merchant
 - Gaps: PDF has no charts; revenue by wilaya/payment method/chargebacks not available (data not collected in sandbox); no ad-hoc custom report builder; admin scheduled reports; pages French-only; recharts colours follow brand var but not fully themed for dark mode
 
+## Hardening + deploy (v1.2) — done (Docker/CI files written but NOT executed here: no Docker/GitHub available)
+- Real PostgreSQL driver (node-postgres pool) selected by DATABASE_URL; PGlite stays dev/test-only and is refused in production. Explicit migrations (`npm run migrate`: advisory lock, checksum table) instead of schema-on-boot
+- Whole suite now also runs on PostgreSQL 17 (`npm run test:pg`, throwaway local cluster, per-file schemas): 169 passing; PGlite run: 161 passing + 8 skipped (PG-only)
+- Race-condition tests on real PG: payment confirm x8, parallel refunds, same-key refunds, coupon limit, gapless invoice numbers, rate limiter, transfer approve x5 (single debit), settlement x3, audit chain under 150 parallel writes. They found a real bug (audit chain ordered by id, not by lock order) — fixed with a lock-ordered `seq`
+- Audit log: hash chain now computed by a DB trigger under an advisory lock (race-free), `verifyAuditChain()` detects edits/removals (tested by bypassing the guard)
+- DB-backed rate limiter replaces all in-memory throttles (login, MFA, step-up, API keys, public tickets, links, resets, account verification)
+- Least-privilege DB role script + test: app role cannot UPDATE/DELETE evidence tables, TRUNCATE, create/drop, or be superuser
+- Production safety: env validation (fail-fast; found and fixed that Next swallows register() errors -> explicit exit), `__Host-` session cookie, CSP without eval + HSTS preload + COOP/CORP, health/ready endpoints, graceful SIGTERM, background jobs started at boot, structured redacting logger
+- Production-mode smoke (`scripts/smoke-local.sh`): 13/13 — migrate+role, standalone start, readiness, headers, dev routes 404, CSRF 403, admin guard, SIGTERM drain, bad-config refusal
+- Backup/restore rehearsal with data created by the app in production mode as the least-privilege role: encrypted dump -> restore into temp DB -> 6 invariants pass (ledger balanced, no over-refund, audit chain intact...); wrong passphrase rejected
+- Security regression suite (tests/security.test.ts): headers, cookie flags, open redirects, CSRF origin checks, SQLi payloads, dangerous-sink + secret scan of the source tree, log redaction, env validation, RBAC invariants (no role bypasses maker-checker), dev-route lockdown
+- Supply chain: Next's vendored postcss pinned via npm overrides -> `npm audit --omit=dev` = 0 vulnerabilities; CI workflows (tests on PGlite+PG, smoke, audit, SBOM, gitleaks, trivy image+fs, CodeQL), Dependabot, k6 script (not run)
+- Docs: DEPLOYMENT.md, PRODUCTION_CHECKLIST.md (all section-45 gates OPEN; known code gaps listed), RUNBOOK.md, .env.example
+- Remaining code gaps before real money: S3 adapter for uploads, CSP nonces, ClamAV, real provider adapters, OTel/Prometheus, scheduled integrity jobs, team management UI, passkeys, key-rotation tooling for APP_ENC_KEY
+
 ## Next
 1. MFA/TOTP + passkeys, Security Center, email verify (needs email provider adapter)
 2. Orders/shipments/buyer protection/disputes/settlements
@@ -138,3 +153,10 @@
 ## Known gaps / not claimed
 No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc uploads yet. No CSRF beyond Next server-action origin check. Login throttle is in-memory.
 ## Last tests: `npm test` ✔ 7/7; manual: login, dashboard, partial refund.
+
+## Public site + docs (done)
+- Pages: `/` (home), `/products/[slug]` (8 products), `/pricing` (live from FEE_BPS/policies/SLA), `/trust`, `/integrations` (live institutions, sandbox-labelled), `/about`, `/contact`, `/help` + `/help/[slug]` (9 FAQ), `/status` (live DB check + incidents), `/legal/[doc]` (terms, privacy, buyer-protection, acceptable-use — all marked DRAFT), `/customer-login` (buyer area: emails tracking links, no enumeration, 3/h per email), `/developers` (restyled), `robots.txt`, `sitemap.xml`.
+- Content in `src/lib/site.ts` (fr/en/ar); layout `src/components/SiteLayout.tsx` (own file; design-session UI files untouched).
+- Admin: `/admin/status` (perm `site:manage`: super_admin, platform_admin) opens/updates incidents; audited. Tables `status_incidents`, `status_updates`.
+- Honesty rules: every regulated product has a sandbox caveat; no certification/compliance claims; no contact address/phone published until a legal entity exists.
+- Tests: `tests/site.test.ts`. Note: restart `next dev` after schema changes (migration runs at init).

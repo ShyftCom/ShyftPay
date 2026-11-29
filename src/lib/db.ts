@@ -1,27 +1,40 @@
-import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { createHash } from "node:crypto";
 import { SCHEMA } from "./schema";
-import { seed } from "./seed";
 
-const g = globalThis as unknown as { __pg?: Promise<PGlite>; __inst?: PGlite };
-export type Tx = Pick<Transaction, "query"> | PGlite;
+export type Tx = { query<T = any>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Driver = Tx & { transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>; exec(sql: string): Promise<unknown>; close(): Promise<void>; kind: "pglite" | "postgres" };
+const g = globalThis as unknown as { __pg?: Promise<Driver>; __inst?: Driver };
+export const SCHEMA_CHECKSUM = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 16);
 
+/** Real PostgreSQL through node-postgres when DATABASE_URL is set (required in production); embedded PGlite otherwise (development and tests only). */
+async function makeDriver(): Promise<Driver> {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    const { default: pg } = await import("pg"); pg.types.setTypeParser(1082, (v: string) => v); // DATE as 'YYYY-MM-DD' (no timezone drift)
+    const schema = process.env.PG_SCHEMA; // used by the test-suite to isolate each file inside one database
+    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000), ...(schema ? { options: `-c search_path=${schema},public` } : {}) });
+    pool.on("error", (e) => console.error("[db] idle client error", e.message));
+    if (schema) { if (!/^[a-z0-9_]+$/.test(schema)) throw new Error("bad PG_SCHEMA"); await pool.query(`create schema if not exists ${schema}`); }
+    return {
+      kind: "postgres", query: (sql, params) => pool.query(sql, params as unknown[]) as never, exec: (sql) => pool.query(sql), close: () => pool.end(),
+      async transaction(fn) { const c = await pool.connect(); try { await c.query("begin"); const r = await fn({ query: (s, p) => c.query(s, p as unknown[]) as never }); await c.query("commit"); return r; } catch (e) { await c.query("rollback").catch(() => undefined); throw e; } finally { c.release(); } },
+    };
+  }
+  if (process.env.NODE_ENV === "production") throw new Error("DATABASE_URL is required in production");
+  const { PGlite } = await import("@electric-sql/pglite"); const lite = new PGlite(process.env.PG_PATH ?? "./.data/pg");
+  return { kind: "pglite", query: (sql, params) => lite.query(sql, params as unknown[]) as never, exec: (sql) => lite.exec(sql), close: () => lite.close(), transaction: (fn) => lite.transaction((t) => fn(t as unknown as Tx)) };
+}
 async function init() {
-  const pg = new PGlite(process.env.PG_PATH ?? "./.data/pg");
-  await pg.exec(SCHEMA);
-  g.__inst = pg; // lets seed() reuse the instance while init is pending
-  if (process.env.NODE_ENV !== "production" && !process.env.PG_PATH) await seed(pg);
-  import("./webhooks").then((m) => m.startDispatcher()).catch(() => undefined);
-  import("./billing").then((m) => m.startBillingLoop()).catch(() => undefined);
-  import("./mail").then((m) => m.startMailLoop()).catch(() => undefined);
-  import("./transfers").then((m) => m.startBankingLoop()).catch(() => undefined);
-  return pg;
+  const d = await makeDriver(); g.__inst = d; // lets seed() reuse the driver while init is pending
+  const prod = process.env.NODE_ENV === "production";
+  if (!prod || process.env.MIGRATE_ON_START === "1") { const { migrate } = await import("./migrate"); await migrate(d); }
+  if (!prod && !process.env.PG_PATH) { const { seed } = await import("./seed"); await seed(d); }
+  if (process.env.PG_PATH) return d; // test mode: no background workers
+  const { startBackgroundJobs } = await import("./jobs"); if (process.env.DISABLE_BACKGROUND_JOBS !== "1") await startBackgroundJobs();
+  return d;
 }
-export function pg(): Promise<PGlite> { return g.__inst ? Promise.resolve(g.__inst) : (g.__pg ??= init()); }
-export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = [], tx?: Tx): Promise<T[]> {
-  const c = tx ?? (await pg());
-  return (await c.query<T>(sql, params)).rows;
-}
-export async function withTx<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
-  return (await pg()).transaction(fn);
-}
+export function pg(): Promise<Driver> { return g.__inst ? Promise.resolve(g.__inst) : (g.__pg ??= init()); }
+export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = [], tx?: Tx): Promise<T[]> { const c = tx ?? (await pg()); return (await c.query<T>(sql, params)).rows; }
+export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { return (await pg()).transaction(fn); }
+export async function closeDb() { const d = g.__inst; g.__inst = undefined; g.__pg = undefined; if (d) await d.close(); }
 export const num = (v: unknown) => Number(v ?? 0);

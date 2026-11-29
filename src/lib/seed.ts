@@ -1,4 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
+import type { Tx } from "./db";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -11,7 +11,7 @@ const INSTITUTIONS: [string, string, string][] = [
   ["POSTE","Algérie Poste","postal"],["CCP","CCP","postal"],["EDAHABIA","Edahabia","postal"],["BARIDIMOB","BaridiMob","postal"],
 ];
 
-export async function seed(pg: PGlite) {
+export async function seed(pg: Tx) {
   for (const [c, n, t] of INSTITUTIONS)
     await pg.query("insert into institutions(code,name,type) values($1,$2,$3) on conflict do nothing", [c, n, t]);
   const flags: [string, string][] = [["sanctions_screening_required","Exiger un screening sanctions/PEP réalisé avant toute vérification KYB (à activer en production)"],["live_payments","Paiements réels (verrouillé: exige agrément, partenaire, audit)"],["live_transfers","Virements réels"],["card_issuing","Émission de cartes"],["sandbox_provider","Fournisseur sandbox"]];

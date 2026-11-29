@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { q, withTx, num, type Tx } from "./db";
 import { audit } from "./audit";
+import { hit } from "./ratelimit";
 import { can } from "./rbac";
 import { encryptFile, decryptFile } from "./crypto";
 import { putObject, getObject } from "./storage";
@@ -87,8 +88,7 @@ export const attachmentsFor = async (t: Ticket, v: Viewer) => {
 };
 
 // ---------- create / reply ----------
-const hits = new Map<string, { n: number; t: number }>();
-const limited = (k: string, max: number, ms: number) => { const now = Date.now(), h = hits.get(k); if (!h || now - h.t > ms) { hits.set(k, { n: 1, t: now }); return false; } return ++h.n > max; };
+const limited = async (k: string, max: number, ms: number) => !(await hit(k, max, ms));
 async function checkResource(orgId: string | null, type: string | null, id: string | null, tx?: Tx) {
   if (!type) return null; if (!(RESOURCES as readonly string[]).includes(type) || !id || !/^[0-9a-f-]{36}$/.test(id)) throw new Error("Élément lié invalide");
   if (!orgId) throw new Error("Élément lié invalide");
@@ -102,9 +102,9 @@ export async function createTicket(who: { kind: "merchant_user"; userId: string;
   const email = who.email.trim().toLowerCase(); if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(email)) throw new Error("Email invalide");
   let orgId: string | null = who.kind === "customer" ? null : (who as { orgId?: string }).orgId ?? null; let resource = i.resource ?? null;
   if (who.kind === "customer") {
-    if (who.honeypot) throw new Error("Requête refusée"); if (limited(`tk:${email}`, 3, 3_600_000)) throw new Error("Trop de demandes : réessayez dans une heure");
+    if (who.honeypot) throw new Error("Requête refusée"); if (await limited(`tk:${email}`, 3, 3_600_000)) throw new Error("Trop de demandes : réessayez dans une heure");
     if (who.orderToken) { const o = (await q<{ id: string; org_id: string }>("select id,org_id from orders where access_token=$1", [who.orderToken]))[0]; if (!o) throw new Error("Commande introuvable"); orgId = o.org_id; resource = { type: "order", id: o.id }; }
-  } else if (limited(`tku:${email}`, 100, 3_600_000)) throw new Error("Trop de demandes");
+  } else if (await limited(`tku:${email}`, 100, 3_600_000)) throw new Error("Trop de demandes");
   const link = await checkResource(who.kind === "customer" ? orgId : orgId, resource?.type ?? null, resource?.id ?? null);
   const token = who.kind === "customer" ? randomBytes(32).toString("hex") : null; const kind = who.kind;
   const pol = await slaPolicies();

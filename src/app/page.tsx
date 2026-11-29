@@ -1,25 +1,17 @@
 import Link from "next/link";
-import { ShieldCheck, Link2, Landmark, Truck, KeyRound, Lock } from "lucide-react";
-import { Sandbox, LangSwitch } from "@/components/ui";
-import ThemeToggle from "@/components/ThemeToggle";
-import { getT } from "@/lib/i18n";
+import SiteLayout, { PageHead } from "@/components/SiteLayout";
+import { getLang } from "@/lib/i18n";
+import { PRODUCTS, pick, type L3 } from "@/lib/site";
+const l = (fr: string, en: string, ar: string): L3 => ({ fr, en, ar });
 export default async function Home() {
-  const { t } = await getT();
-  const feats = [[ShieldCheck, "l.f1"], [Link2, "l.f2"], [Landmark, "l.f3"], [Truck, "l.f4"], [KeyRound, "l.f5"], [Lock, "l.f6"]] as const;
+  const lang = await getLang(); const t = (v: L3) => pick(v, lang);
+  const steps = [l("Le client paie via ShyftPay (sandbox)", "The customer pays through ShyftPay (sandbox)", "العميل يدفع عبر شيفت باي (تجريبي)"), l("La commande est suivie jusqu’à la livraison confirmée", "The order is tracked until confirmed delivery", "يُتتبع الطلب حتى التسليم المؤكد"), l("La période de protection s’écoule sans litige", "The protection period elapses without dispute", "تنقضي فترة الحماية دون نزاع"), l("Le règlement du marchand peut être demandé", "Merchant settlement can be requested", "يمكن طلب تسوية التاجر")];
   return (
-    <div>
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 p-4 md:p-6">
-        <div className="flex items-center gap-2 text-lg font-semibold text-brand-700"><ShieldCheck /> ShyftPay</div>
-        <div className="flex flex-wrap items-center gap-2 md:gap-3"><LangSwitch /><ThemeToggle /><Sandbox /><Link className="btn-ghost" href="/login">{t("c.signin")}</Link><Link className="btn" href="/register">{t("l.become")}</Link></div>
-      </header>
-      <section className="mx-auto max-w-4xl px-6 py-20 text-center">
-        <h1 className="text-5xl font-bold tracking-tight text-brand-900">{t("l.title")}</h1>
-        <p className="mt-5 text-lg text-zinc-600">{t("l.sub")}</p>
-        <div className="mt-8 flex justify-center gap-3"><Link className="btn" href="/register">{t("l.cta1")}</Link><Link className="btn-ghost" href="/login">{t("c.signin")}</Link></div>
-      </section>
-      <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-20 md:grid-cols-3">
-        {feats.map(([I, k]) => <div key={k} className="card"><I className="text-brand-600" /><h3 className="mt-3 font-semibold">{t(`${k}t`)}</h3><p className="mt-1 text-sm text-zinc-600">{t(`${k}d`)}</p></div>)}
-      </section>
-      <footer className="border-t p-6 text-center text-xs text-zinc-500">{t("l.footer")} · © ShyftPay</footer>
-    </div>);
+    <SiteLayout>
+      <PageHead title={t(l("Encaissez avec confiance. Protégez vos acheteurs.", "Get paid with confidence. Protect your buyers.", "حصّل بثقة. احمِ مشتريك."))} sub={t(l("Plateforme de paiement et de protection acheteur non dépositaire pour l’Algérie : checkout, liens de paiement, facturation et API — en environnement de test.", "A non-custodial payments and buyer-protection platform for Algeria: checkout, payment links, invoicing and API — in a test environment.", "منصة دفع وحماية مشترٍ غير حافظة للأموال للجزائر: صفحة دفع وروابط وفوترة وواجهة برمجية — في بيئة تجريبية."))} />
+      <div className="mx-auto mb-10 flex max-w-4xl flex-wrap justify-center gap-3 px-4"><Link className="btn" href="/register">{t(l("Créer un compte marchand", "Create a merchant account", "إنشاء حساب تاجر"))}</Link><Link className="btn-ghost" href="/developers">{t(l("Lire la documentation", "Read the docs", "قراءة الوثائق"))}</Link><Link className="btn-ghost" href="/customer-login">{t(l("Espace acheteur", "Buyer area", "فضاء المشتري"))}</Link></div>
+      <p className="mx-auto mb-12 max-w-3xl rounded bg-amber-50 p-3 text-center text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{t(l("Phase sandbox : aucun fonds réel n’est traité. ShyftPay ne détient jamais d’argent.", "Sandbox phase: no real funds are processed. ShyftPay never holds money.", "مرحلة تجريبية: لا تُعالج أموال حقيقية. شيفت باي لا يحتفظ بأي أموال."))}</p>
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 pb-14 sm:grid-cols-2 lg:grid-cols-4">{PRODUCTS.map((p) => <Link key={p.slug} href={`/products/${p.slug}`} className="card hover:shadow-md"><h3 className="font-semibold">{t(p.name)}</h3><p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(p.tagline)}</p></Link>)}</section>
+      <section className="mx-auto max-w-4xl px-4 pb-16"><h2 className="mb-4 text-center text-2xl font-semibold">{t(l("Comment fonctionne la protection acheteur", "How buyer protection works", "كيف تعمل حماية المشتري"))}</h2><ol className="grid gap-3 sm:grid-cols-2">{steps.map((s, i) => <li key={i} className="card flex gap-3"><span className="font-mono text-brand-600">{i + 1}</span><span className="text-sm">{t(s)}</span></li>)}</ol></section>
+    </SiteLayout>);
 }

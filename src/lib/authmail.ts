@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { q } from "./db";
 import { audit } from "./audit";
+import { hit } from "./ratelimit";
 import { hashPassword } from "./auth-hash";
 import { emailTo, absolute } from "./notify";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-const hits = new Map<string, { n: number; t: number }>();
-const limited = (k: string, max: number, ms: number) => { const now = Date.now(), h = hits.get(k); if (!h || now - h.t > ms) { hits.set(k, { n: 1, t: now }); return false; } return ++h.n > max; };
+const limited = async (k: string, max: number, ms: number) => !(await hit(k, max, ms));
 
 async function issue(userId: string, kind: "verify" | "reset", ttl: string) {
   const token = randomBytes(32).toString("hex");
@@ -16,7 +16,7 @@ async function issue(userId: string, kind: "verify" | "reset", ttl: string) {
 }
 export async function sendVerification(userId: string) {
   const u = (await q<{ email: string; name: string; lang: string; email_verified_at: string | null }>("select email,name,lang,email_verified_at from users where id=$1", [userId]))[0]; if (!u || u.email_verified_at) return false;
-  if (limited(`ver:${userId}`, 3, 3_600_000)) return false;
+  if (await limited(`ver:${userId}`, 3, 3_600_000)) return false;
   const t = await issue(userId, "verify", "24 hours");
   await emailTo({ to: u.email, template: "verify_email", lang: u.lang, data: { name: u.name }, url: `/verify/${t}` }); return true;
 }
@@ -29,7 +29,7 @@ export async function verifyEmail(token: string) {
 }
 /** Always behaves the same whether or not the email exists (no account enumeration). */
 export async function requestReset(email: string) {
-  const e = email.trim().toLowerCase(); if (!e || e.length > 254 || limited(`rst:${e}`, 3, 3_600_000)) return;
+  const e = email.trim().toLowerCase(); if (!e || e.length > 254 || (await limited(`rst:${e}`, 3, 3_600_000))) return;
   const u = (await q<{ id: string; lang: string; name: string }>("select id,lang,name from users where email=$1", [e]))[0]; if (!u) return;
   const t = await issue(u.id, "reset", "1 hour");
   await emailTo({ to: e, template: "reset_password", lang: u.lang, data: { name: u.name }, url: `/reset/${t}` });

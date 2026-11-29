@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { q, withTx, num, type Tx } from "./db";
 import { audit } from "./audit";
+import { hit, } from "./ratelimit";
 import { createPayment } from "./payments";
 
 type Actor = { id: string; role: string };
@@ -77,11 +78,9 @@ export const linkState = (l: Pick<LinkView, "active" | "uses" | "max_uses" | "ex
 export const linkAmount = (l: Pick<LinkView, "type" | "amount_minor" | "unit" | "quantity">) => (l.type === "fixed" ? num(l.amount_minor) : num(l.unit) * l.quantity);
 export const countView = (id: string) => q("update payment_links set views=views+1 where id=$1", [id]);
 
-const hits = new Map<string, { n: number; t: number }>();
 /** Creates the payment for a link visit. The amount is always derived server-side from the link/price, never from the browser. */
 export async function startLinkCheckout(slugV: string, i: { email?: string; name?: string; coupon?: string }) {
-  const k = `l:${slugV}`, now = Date.now(), h = hits.get(k);
-  if (!h || now - h.t > 60_000) hits.set(k, { n: 1, t: now }); else if (++h.n > 30) throw new Error("Trop de tentatives, réessayez dans une minute");
+  if (!(await hit(`link:${slugV}`, 30, 60_000))) throw new Error("Trop de tentatives, réessayez dans une minute");
   const l = await getLink(slugV); if (!l) throw new Error("Lien introuvable");
   const st = linkState(l); if (st !== "ok") throw new Error(st === "exhausted" ? "Ce lien a déjà été utilisé" : st === "expired" ? "Ce lien a expiré" : "Ce lien n’est plus actif");
   const email = (i.email ?? "").trim().toLowerCase();

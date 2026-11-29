@@ -1,5 +1,6 @@
 import { q, withTx, num, type Tx } from "./db";
 import { audit } from "./audit";
+import { hit, resetLimit } from "./ratelimit";
 import { encrypt, decrypt, blindIndex } from "./crypto";
 import { getBankingProvider } from "./banking-provider";
 
@@ -37,13 +38,12 @@ export async function linkAccount(orgId: string, a: Actor, i: { institution: str
 /** Ownership verification through the partner's challenge. Five wrong attempts disable the account link. */
 export async function verifyAccount(orgId: string, a: Actor, id: string, code: string) {
   const acc = (await q<{ status: string; provider_ref: string; verify_attempts?: number }>("select status,provider_ref from bank_accounts where id=$1 and org_id=$2", [id, orgId]))[0]; if (!acc) throw new Error("Compte introuvable"); if (acc.status !== "pending_verification") throw new Error("Compte déjà traité");
-  const key = `acct-verify:${id}`; const n = (hits.get(key) ?? 0) + 1; hits.set(key, n);
-  if (n > 5) { await q("update bank_accounts set status='disabled' where id=$1", [id]); await audit({ actorId: a.id, role: a.role, action: "bank_account.verification_locked", resource: "bank_account", resourceId: id }); throw new Error("Trop de tentatives : liaison désactivée"); }
+  const key = `acct-verify:${id}`;
+  if (!(await hit(key, 5, 86_400_000))) { await q("update bank_accounts set status='disabled' where id=$1", [id]); await audit({ actorId: a.id, role: a.role, action: "bank_account.verification_locked", resource: "bank_account", resourceId: id }); throw new Error("Trop de tentatives : liaison désactivée"); }
   const ok = await needProvider().confirmLink(acc.provider_ref, code); if (!ok) throw new Error("Code de vérification incorrect");
   await withTx(async (tx) => { await q("update bank_accounts set status='verified' where id=$1", [id], tx); const first = !(await q("select 1 from bank_accounts where org_id=$1 and is_default", [orgId], tx)).length; if (first) await q("update bank_accounts set is_default=true where id=$1", [id], tx); await audit({ actorId: a.id, role: a.role, action: "bank_account.verified", resource: "bank_account", resourceId: id }, tx); });
-  await syncAccount(orgId, id); hits.delete(key);
+  await syncAccount(orgId, id); await resetLimit(key);
 }
-const hits = new Map<string, number>();
 export async function setDefaultAccount(orgId: string, a: Actor, id: string) {
   await withTx(async (tx) => {
     const acc = (await q<{ status: string }>("select status from bank_accounts where id=$1 and org_id=$2 for update", [id, orgId], tx))[0]; if (!acc || acc.status !== "verified") throw new Error("Seul un compte vérifié peut être le compte de règlement par défaut");

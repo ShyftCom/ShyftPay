@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import SiteLayout from "@/components/SiteLayout";
 import { EVENT_TYPES, BACKOFF_SECONDS, MAX_ATTEMPTS } from "@/lib/webhooks";
 const Code = ({ children }: { children: string }) => <pre className="overflow-x-auto rounded-lg bg-zinc-900 p-4 text-xs text-zinc-100">{children}</pre>;
 export default function Docs() {
   return (
-    <div className="mx-auto max-w-3xl space-y-8 p-6 text-sm leading-relaxed">
-      <header className="flex items-center justify-between"><span className="flex items-center gap-2 text-lg font-semibold text-brand-700"><ShieldCheck /> ShyftPay API</span><Link className="btn-ghost" href="/dashboard/developers">Console développeur</Link></header>
+    <SiteLayout><div className="mx-auto max-w-3xl space-y-8 p-6 text-sm leading-relaxed">
+      <header className="flex items-center justify-between"><h1 className="text-2xl font-bold">ShyftPay API</h1><Link className="btn-ghost" href="/dashboard/developers">Console développeur</Link></header>
       <p className="rounded bg-amber-50 p-3 text-amber-800">Sandbox uniquement : aucune opération bancaire réelle. Montants en unités mineures (centimes DZD). Spécification : <a className="underline" href="/api/v1/openapi.json">openapi.json</a>.</p>
       <section><h2 className="mb-2 text-lg font-semibold">Authentification</h2><p>Envoyez <code>Authorization: Bearer sk_test_…</code>. Les clés sont affichées une seule fois ; seul leur hash est stocké. Clés restreintes : scopes <code>payments:read</code>, <code>payments:write</code>, <code>refunds:write</code>. Limite : 120 requêtes/min/clé.</p></section>
       <section><h2 className="mb-2 text-lg font-semibold">Créer un paiement</h2>
@@ -29,5 +29,5 @@ export function verify(header, rawBody, secret, tol = 300) {
   return p.filter(([k]) => k === "v1").some(([, v]) => { const g = Buffer.from(v); return g.length === exp.length && timingSafeEqual(g, exp); });
 }`}</Code>
         <p className="mt-2">Répondez 2xx rapidement. Sinon : nouvelles tentatives avec backoff exponentiel ({BACKOFF_SECONDS.map((s) => (s >= 3600 ? `${s / 3600} h` : s >= 60 ? `${s / 60} min` : `${s} s`)).join(" → ")}), puis dead-letter après {MAX_ATTEMPTS} tentatives (rejouable depuis la console). Les redirections ne sont pas suivies ; les URL doivent être HTTPS et ne pas viser d’adresses privées.</p></section>
-    </div>);
+    </div></SiteLayout>);
 }

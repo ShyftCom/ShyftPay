@@ -1,0 +1,9 @@
+import SiteLayout, { PageHead } from "@/components/SiteLayout";
+import { getLang } from "@/lib/i18n";
+import { pick, type L3 } from "@/lib/site";
+const l = (fr: string, en: string, ar: string): L3 => ({ fr, en, ar });
+export default async function About() {
+  const lang = await getLang(); const t = (v: L3) => pick(v, lang);
+  const P = [l("ShyftPay veut rendre l’encaissement en ligne plus sûr en Algérie, pour les marchands comme pour les acheteurs : un paiement n’est confirmé que par le fournisseur, un règlement n’est demandé qu’après livraison et période de protection, et chaque action sensible est journalisée.", "ShyftPay aims to make online payments safer in Algeria for merchants and buyers alike: a payment is only confirmed by the provider, settlement is requested only after delivery and the protection period, and every sensitive action is logged.", "تهدف شيفت باي إلى جعل الدفع الإلكتروني أكثر أمانًا في الجزائر للتجار والمشترين: لا يُؤكد الدفع إلا من المزوّد ولا تُطلب التسوية إلا بعد التسليم وفترة الحماية وتُسجّل كل عملية حساسة."), l("Nous ne détenons jamais de fonds : nous orchestrons, enregistrons et protégeons. Le produit est aujourd’hui un environnement de test complet ; la mise en production dépend d’accords avec des partenaires financiers agréés et des autorisations requises.", "We never hold funds: we orchestrate, record and protect. The product is today a complete test environment; going live depends on agreements with authorized financial partners and the required approvals.", "لا نحتفظ بالأموال أبدًا: ننسّق ونسجّل ونحمي. المنتج اليوم بيئة اختبار كاملة؛ والإطلاق يعتمد على اتفاقيات مع شركاء ماليين معتمدين وتراخيص لازمة.")];
+  return (<SiteLayout><PageHead title={t(l("À propos", "About", "من نحن"))} /><div className="mx-auto max-w-2xl space-y-4 px-4 pb-16 leading-relaxed">{P.map((p, i) => <p key={i}>{t(p)}</p>)}</div></SiteLayout>);
+}

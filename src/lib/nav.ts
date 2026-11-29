@@ -1,6 +1,6 @@
 // Navigation lives here (not in components/ui.tsx) so feature work doesn't collide with the theme layer.
 export const merchantNav: [string, string][] = [
-  ["/dashboard", "nav.overview"], ["/dashboard/analytics", "nav.analytics"], ["/dashboard/reports", "nav.reports"], ["/dashboard/payments", "nav.payments"], ["/dashboard/products", "nav.products"], ["/dashboard/links", "nav.links"], ["/dashboard/accounts", "nav.accounts"], ["/dashboard/transfers", "nav.transfers"], ["/dashboard/cards", "nav.cards"],
+  ["/dashboard", "nav.overview"], ["/dashboard/analytics", "nav.analytics"], ["/dashboard/reports", "nav.reports"], ["/dashboard/payments", "nav.payments"], ["/dashboard/products", "nav.products"], ["/dashboard/links", "nav.links"], ["/dashboard/banking", "nav.banking"], ["/dashboard/accounts", "nav.accounts"], ["/dashboard/transfers", "nav.transfers"], ["/dashboard/cards", "nav.cards"],
   ["/dashboard/invoices", "nav.invoices"], ["/dashboard/subscriptions", "nav.subscriptions"], ["/dashboard/orders", "nav.orders"],
   ["/dashboard/onboarding", "nav.onboarding"], ["/dashboard/marketing", "nav.marketing"], ["/dashboard/support", "nav.support"], ["/dashboard/developers", "nav.developers"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
 ];
@@ -8,5 +8,5 @@ export const merchantNav: [string, string][] = [
 export const adminNav: [string, string][] = [
   ["/admin", "nav.overview"], ["/admin/analytics", "nav.analytics"], ["/admin/merchants", "nav.merchants"], ["/admin/kyb", "nav.kyb"], ["/admin/forms", "nav.forms"],
   ["/admin/support", "nav.support"], ["/admin/banking", "nav.banking"], ["/admin/risk", "nav.risk"], ["/admin/compliance", "nav.compliance"], ["/admin/orders", "nav.ordersSandbox"], ["/admin/disputes", "nav.disputes"],
-  ["/admin/settlements", "nav.settlements"], ["/admin/ledger", "nav.ledger"], ["/admin/audit", "nav.audit"], ["/admin/flags", "nav.flags"], ["/admin/email", "nav.email"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
+  ["/admin/settlements", "nav.settlements"], ["/admin/ledger", "nav.ledger"], ["/admin/audit", "nav.audit"], ["/admin/flags", "nav.flags"], ["/admin/status", "nav.status"], ["/admin/email", "nav.email"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
 ];

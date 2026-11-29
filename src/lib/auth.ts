@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import { hashPassword, verifyPassword } from "./auth-hash";
 import { q } from "./db";
+import { hit } from "./ratelimit";
+import { safeNext } from "./redirect";
 import { can, type Perm } from "./rbac";
 
 export type User = { id: string; email: string; name: string; kind: "staff" | "merchant" | "customer"; role: string; org_id: string | null; totp_enabled: boolean; mfa_at: string | null; sid: string };
-const COOKIE = "sp_session";
+const COOKIE = process.env.NODE_ENV === "production" ? "__Host-sp_session" : "sp_session"; // __Host- prefix: Secure, path=/, no Domain, so it cannot be overwritten by sibling subdomains
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export { hashPassword, verifyPassword };
 
@@ -45,13 +47,8 @@ export async function requireStepUp(u: User) {
   if (!u.totp_enabled) return;
   if (u.mfa_at && Date.now() - new Date(u.mfa_at).getTime() < STEP_UP_MS) return;
   const ref = (await headers()).get("referer"); let next = "/security";
-  try { const p = new URL(ref ?? "", "http://x").pathname; if (/^\/(admin|dashboard)[\w\-/]*$/.test(p)) next = p; } catch { /* ignore */ }
+  try { next = safeNext(new URL(ref ?? "", "http://x").pathname, "/security", ["admin", "dashboard"]); } catch { /* ignore */ }
   redirect(`/security/stepup?next=${encodeURIComponent(next)}`);
 }
-// naive in-memory throttle (replace with Redis in production)
-const attempts = new Map<string, { n: number; t: number }>();
-export function throttle(key: string, max = 5, windowMs = 15 * 60_000) {
-  const now = Date.now(); const a = attempts.get(key);
-  if (!a || now - a.t > windowMs) { attempts.set(key, { n: 1, t: now }); return true; }
-  a.n++; return a.n <= max;
-}
+/** Shared (database-backed) throttle: true when the call is allowed. */
+export const throttle = (key: string, max = 5, windowMs = 15 * 60_000) => hit(key, max, windowMs);

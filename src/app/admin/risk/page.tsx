@@ -1,10 +1,11 @@
-import Link from "next/link";
 import { q } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { dt } from "@/lib/format";
 import { Shell, Stat, Badge } from "@/components/ui";
 import { adminNav } from "@/lib/nav";
+import { Panel, RefTable, Cell, LinkBtn, Pills, TD, TDM, TR } from "@/components/ref";
 import type { Signal } from "@/lib/risk";
+const FILTERS = ["", "open", "in_review", "escalated", "confirmed", "false_positive"];
 export default async function RiskHome({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
   const u = await requireUser("staff", "risk:review"); const { s } = await searchParams;
   const st = (await q<Record<string, string>>("select count(*) filter (where status in ('open','in_review')) open, count(*) filter (where status='escalated') esc, count(*) filter (where status='open' and created_at < now()-interval '2 days') stale from risk_cases"))[0];
@@ -14,13 +15,27 @@ export default async function RiskHome({ searchParams }: { searchParams: Promise
     "select c.id,c.category,c.subject_type,c.status,o.name org,e.score,c.created_at from risk_cases c left join organizations o on o.id=c.org_id left join risk_events e on e.id=c.event_id where ($1::text is null or c.status=$1) order by (c.status in ('open','in_review','escalated')) desc, e.score desc nulls last, c.created_at desc limit 100", [s || null]);
   const events = await q<{ id: string; subject_type: string; org: string; score: number; level: string; decision: string; signals: Signal[]; created_at: string }>("select e.id,e.subject_type,o.name org,e.score,e.level,e.decision,e.signals,e.created_at from risk_events e left join organizations o on o.id=e.org_id order by e.created_at desc limit 15");
   return (
-    <Shell title="Risque & fraude" nav={adminNav} user={u}>
-      <div className="mb-4 grid gap-4 md:grid-cols-4"><Stat label="Dossiers ouverts" value={st.open} hint={`${st.stale} > 48 h`} /><Stat label="Escaladés (STR)" value={st.esc} /><Stat label="Évaluations 24 h" value={ev.n} hint={`${ev.b} blocages explicites`} /><Stat label="Restrictions actives" value={rs} /></div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">{["", "open", "in_review", "escalated", "confirmed", "false_positive"].map((x) => <Link key={x} href={x ? `/admin/risk?s=${x}` : "/admin/risk"} className={`rounded border px-2 py-1 ${(s ?? "") === x ? "bg-brand-600 text-white" : "bg-white"}`}>{x || "tous"}</Link>)}<Link className="ml-auto text-brand-600" href="/admin/risk/rules">Règles, listes & restrictions →</Link></div>
-      <div className="card overflow-x-auto p-0"><table className="w-full text-sm"><thead className="bg-zinc-50 text-left text-xs text-zinc-500"><tr><th className="p-3">Date</th><th>Catégorie</th><th>Sujet</th><th>Marchand</th><th>Score</th><th>Statut</th><th></th></tr></thead>
-        <tbody>{cases.map((c) => <tr key={c.id} className="border-t"><td className="p-3">{dt(c.created_at)}</td><td><span className={`rounded px-1.5 text-xs ${c.category === "aml" ? "bg-rose-50 text-rose-700" : "bg-zinc-100"}`}>{c.category}</span></td><td>{c.subject_type}</td><td>{c.org}</td><td className="font-mono tabular-nums">{c.score ?? "—"}</td><td><Badge s={c.status} /></td><td className="p-3"><Link className="text-brand-600" href={`/admin/risk/${c.id}`}>Ouvrir</Link></td></tr>)}</tbody></table>
-        {!cases.length && <p className="p-6 text-sm text-zinc-500">Aucun dossier de risque.</p>}</div>
-      <div className="card mt-4 text-sm"><h2 className="mb-2 font-medium">Dernières évaluations (explications)</h2>{events.map((e) => <details key={e.id} className="border-t py-1"><summary className="cursor-pointer"><span className="font-mono tabular-nums">{e.score}</span> · {e.level} · <b>{e.decision}</b> · {e.subject_type} · {e.org} · <span className="text-xs text-zinc-500">{dt(e.created_at)}</span></summary><ul className="ml-5 list-disc text-xs">{e.signals.map((x, i) => <li key={i}><code>{x.rule}@v{x.version}</code> (+{x.points}) {x.detail}</li>)}</ul></details>)}
-        {!events.length && <p className="text-zinc-500">Aucune évaluation notable.</p>}</div>
+    <Shell title="Risque & fraude" sub="Dossiers, évaluations et restrictions — les signaux déclenchent une revue humaine, jamais une décision irréversible." chip="SANDBOX" nav={adminNav} user={u}
+      actions={<LinkBtn href="/admin/risk/rules">Règles, listes & restrictions <span className="material-symbols-outlined text-[16px]">arrow_forward</span></LinkBtn>}>
+      <div className="mb-space-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter"><Stat label="Dossiers ouverts" value={st.open} hint={`${st.stale} > 48 h`} /><Stat label="Escaladés (STR)" value={st.esc} /><Stat label="Évaluations 24 h" value={ev.n} hint={`${ev.b} blocages explicites`} /><Stat label="Restrictions actives" value={rs} /></div>
+      <Panel title="Dossiers de risque" flush actions={<Pills items={FILTERS.map((x) => ({ href: x ? `/admin/risk?s=${x}` : "/admin/risk", label: x ? x.replaceAll("_", " ") : "tous", active: (s ?? "") === x }))} />}>
+        <RefTable heads={["Marchand & sujet", "Catégorie", ["Score", "right"], ["Statut", "center"], "Date", ["", "right"]]} count={cases.length} empty="Aucun dossier de risque.">
+          {cases.map((c, i) => (
+            <tr key={c.id} className={TR}>
+              <td className={TD}><Cell name={c.org ?? "—"} sub={c.subject_type} i={i} /></td>
+              <td className={TD}><span className={`inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] font-semibold ${c.category === "aml" ? "bg-error/10 text-error" : "bg-surface-container-highest text-on-surface-variant"}`}>{c.category}</span></td>
+              <td className={`${TD} text-right font-metric-table text-label-md font-bold text-on-surface`}>{c.score ?? "—"}</td>
+              <td className={`${TD} text-center`}><Badge s={c.status} /></td>
+              <td className={TDM}>{dt(c.created_at)}</td>
+              <td className={`${TD} text-right`}><LinkBtn href={`/admin/risk/${c.id}`}>Ouvrir</LinkBtn></td>
+            </tr>))}
+        </RefTable>
+      </Panel>
+      <Panel className="mt-space-lg" title="Dernières évaluations" sub="Explications règle par règle">
+        <div className="divide-y divide-surface-container">{events.map((e) => (
+          <details key={e.id} className="py-2.5"><summary className="cursor-pointer font-label-md text-label-md text-on-surface"><span className="font-metric-table font-bold">{e.score}</span> · {e.level} · <b>{e.decision}</b> · {e.subject_type} · {e.org} · <span className="font-metric-table text-body-sm text-outline">{dt(e.created_at)}</span></summary>
+            <ul className="mt-2 ms-5 list-disc font-metric-table text-body-sm text-on-surface-variant space-y-0.5">{e.signals.map((x, i) => <li key={i}><code>{x.rule}@v{x.version}</code> (+{x.points}) {x.detail}</li>)}</ul></details>))}
+          {!events.length && <p className="font-label-md text-label-md text-outline">Aucune évaluation notable.</p>}</div>
+      </Panel>
     </Shell>);
 }

@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { q } from "./db";
 import { authenticateKey, type ApiKey } from "./apikeys";
+import { hit } from "./ratelimit";
 
 export class ApiError extends Error { constructor(public status: number, public type: string, message: string) { super(message); } }
 type Ctx = { key: ApiKey; req: Request; params: Record<string, string>; body: unknown; origin: string };
-const hits = new Map<string, { n: number; t: number }>();
 const LIMIT = 120; // requests / minute / key (in-memory; Redis in production)
 const json = (status: number, data: unknown, rid: string, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "x-request-id": rid, "cache-control": "no-store", ...extra } });
@@ -17,8 +17,7 @@ export function withApi(scope: string | null, fn: (c: Ctx) => Promise<{ status?:
       key = await authenticateKey(req.headers.get("authorization"));
       if (!key) { status = 401; return json(401, { error: { type: "authentication_error", message: "Clé API invalide, expirée ou révoquée" } }, rid, { "www-authenticate": "Bearer" }); }
       if (scope && !key.scopes.includes(scope)) { status = 403; return json(403, { error: { type: "permission_error", message: `Scope requis : ${scope}` } }, rid); }
-      const now = Date.now(), h = hits.get(key.id);
-      if (!h || now - h.t > 60_000) hits.set(key.id, { n: 1, t: now }); else if (++h.n > LIMIT) { status = 429; return json(429, { error: { type: "rate_limit_error", message: "Trop de requêtes" } }, rid, { "retry-after": "60" }); }
+      if (!(await hit(`api:${key.id}`, LIMIT, 60_000))) { status = 429; return json(429, { error: { type: "rate_limit_error", message: "Trop de requêtes" } }, rid, { "retry-after": "60" }); }
       let body: unknown = undefined;
       if (req.method === "POST") {
         const text = await req.text();
