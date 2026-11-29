@@ -8,11 +8,12 @@ export const SCHEMA_CHECKSUM = createHash("sha256").update(SCHEMA).digest("hex")
 
 /** Real PostgreSQL through node-postgres when DATABASE_URL is set (required in production); embedded PGlite otherwise (development and tests only). */
 async function makeDriver(): Promise<Driver> {
-  const url = process.env.DATABASE_URL;
+  // Managed Postgres with a connection pooler (Neon, Supabase…) exposes a direct URL too: the app needs session features the pooler lacks (advisory locks, startup parameters).
+  const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (url) {
     const { default: pg } = await import("pg"); pg.types.setTypeParser(1082, (v: string) => v); // DATE as 'YYYY-MM-DD' (no timezone drift)
     const schema = process.env.PG_SCHEMA; // used by the test-suite to isolate each file inside one database
-    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000), ...(schema ? { options: `-c search_path=${schema},public` } : {}) });
+    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000), ...(schema ? { options: `-c search_path=${schema},public` } : {}) });
     pool.on("error", (e) => console.error("[db] idle client error", e.message));
     if (schema) { if (!/^[a-z0-9_]+$/.test(schema)) throw new Error("bad PG_SCHEMA"); await pool.query(`create schema if not exists ${schema}`); }
     return {
