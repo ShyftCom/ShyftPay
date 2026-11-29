@@ -1,0 +1,97 @@
+@import "tailwindcss";
+/* Obsidian Kinetic design system — dark (default via system pref) + light.
+   Theme is set by <html data-theme="light|dark">. Dark mode re-maps Tailwind's color vars so
+   existing utility classes (zinc/white/emerald/...) adapt without touching pages. */
+@theme {
+  --color-brand-50: #f5f0ff; --color-brand-100: #ebe0ff; --color-brand-500: #8b5cf6; --color-brand-600: #7c3aed; --color-brand-700: #6d28d9; --color-brand-900: #2e1065;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root {
+  --bg: #f8f7fb; --fg: #1b1530; --surface: #ffffff; --border: rgba(109, 40, 217, 0.14); --border-active: rgba(124, 58, 237, 0.5);
+  --sidebar: #2e1065; --sidebar-fg: rgba(255,255,255,.8); --sidebar-active: rgba(255,255,255,.14);
+  --primary: #7c3aed; --primary-2: #8b5cf6; --primary-fg: #fff; --accent: #6d28d9;
+  --pos: #047857; --neg: #be123c; --warn: #b45309;
+  --chart: #7c3aed; --chart-grid: rgba(109,40,217,.12); --chart-tick: #64748b;
+  --glow: 0 1px 2px rgba(46,16,101,.06);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f0521; --fg: #ede9fe; --surface: rgba(29, 11, 56, 0.7); --border: rgba(139, 92, 246, 0.16); --border-active: rgba(192, 132, 252, 0.45);
+  --sidebar: #130828; --sidebar-fg: #cbc3d7; --sidebar-active: rgba(139,92,246,.18);
+  --primary: #8b5cf6; --primary-2: #a855f7; --accent: #c084fc;
+  --pos: #10b981; --neg: #f43f5e; --warn: #f59e0b;
+  --chart: #c084fc; --chart-grid: rgba(139,92,246,.14); --chart-tick: #94a3b8;
+  --glow: 0 0 24px -8px rgba(139,92,246,.25);
+  /* re-map Tailwind palette used across pages */
+  --color-black: #05010c;
+  --color-zinc-50: #170a2e; --color-zinc-100: #2a1054; --color-zinc-200: #3a2468; --color-zinc-300: #4a3180;
+  --color-zinc-400: #7d7a96; --color-zinc-500: #94a3b8; --color-zinc-600: #a9b4c8; --color-zinc-700: #cbd5e1; --color-zinc-800: #ede9fe; --color-zinc-900: #130828;
+  --color-emerald-50: #0b2a24; --color-emerald-700: #10b981;
+  --color-rose-50: #3a1024; --color-rose-600: #fb7185; --color-rose-700: #f43f5e;
+  --color-amber-100: #3a2a0c; --color-amber-50: #33240c; --color-amber-300: #7a5a1a; --color-amber-700: #f59e0b; --color-amber-800: #fbbf24;
+  --color-sky-50: #0c2540; --color-sky-700: #38bdf8;
+  --color-brand-50: #241046; --color-brand-100: #2f1760; --color-brand-600: #c084fc; --color-brand-700: #d8b4fe; --color-brand-900: #ede9fe;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { color-scheme: dark; }
+}
+:root { color-scheme: light; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] body { background: radial-gradient(1200px 600px at 80% -10%, rgba(139,92,246,.14), transparent 60%), var(--bg); background-attachment: fixed; }
+html { font-size: 16px; }
+body { font-size: 14px; line-height: 20px; }
+.page-title { font-family: var(--font-display); font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.02em; }
+@media (min-width: 768px) { .page-title { font-size: 36px; line-height: 44px; letter-spacing: -0.03em; } }
+.card h2 { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.015em; }
+.card h3 { font-size: 16px; line-height: 24px; font-weight: 600; }
+.card { padding: 24px; border-radius: 8px; }
+.card.p-0 { padding: 0; }
+/* dense ledger tables: 12px uppercase headers, 48px rows */
+thead th { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 14px 12px; }
+tbody td { padding: 12px; height: 48px; }
+tbody tr { border-top: 1px solid color-mix(in srgb, var(--primary) 9%, transparent); }
+.card.p-0 table th:first-child, .card.p-0 table td:first-child { padding-left: 20px; }
+.nav-link { font-size: 14px; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+.money, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.chip { white-space: nowrap; }
+.btn, .btn-ghost { height: auto; min-height: 2.5rem; padding-block: .4rem; text-align: center; max-width: 100%; }
+@media (min-width: 640px) { .btn, .btn-ghost { white-space: nowrap; } }
+.btn { @apply inline-flex h-10 items-center justify-center rounded px-4 text-sm font-medium text-white disabled:opacity-50 cursor-pointer transition-shadow; background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 2px 8px rgba(139,92,246,.35); }
+.btn:hover { box-shadow: 0 0 16px rgba(168,85,247,.5); }
+.btn-ghost { @apply inline-flex h-10 items-center justify-center rounded px-4 text-sm font-medium cursor-pointer; background: color-mix(in srgb, var(--primary) 6%, var(--surface)); border: 1px solid var(--border); color: var(--fg); }
+.btn-ghost:hover { border-color: var(--border-active); }
+.input { @apply h-10 w-full rounded px-3 text-sm outline-none; background: var(--surface); border: 1px solid var(--border); color: var(--fg); }
+:root[data-theme="dark"] .input { background: rgba(15,5,33,.8); }
+.input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+textarea.input { height: auto; padding-block: .5rem; }
+.card { @apply rounded-lg; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--glow); }
+:root[data-theme="dark"] .card { backdrop-filter: blur(12px); }
+.label { @apply mb-1.5 block text-xs font-medium; color: var(--chart-tick); }
+.chip { @apply inline-flex items-center rounded px-2 py-0.5 text-xs font-medium; border: 1px solid transparent; }
+.sidebar { background: var(--sidebar); color: var(--sidebar-fg); border-inline-end: 1px solid var(--border); }
+.nav-link { @apply block rounded px-3 py-2 text-sm transition-colors; color: var(--sidebar-fg); }
+.nav-link:hover { background: var(--sidebar-active); color: #fff; }
+.nav-link[aria-current="page"] { background: var(--sidebar-active); color: #fff; box-shadow: inset 2px 0 0 var(--accent); }
+/* bg-white is a surface in dark mode; text-white must stay white (buttons, sidebar) */
+:root[data-theme="dark"] .bg-white { background-color: #1d0b38; }
+table { font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] tbody tr:nth-child(even) { background: rgba(29,11,56,.35); }
+:root[data-theme="dark"] thead { background: rgba(42,16,84,.5); }
+:root[data-theme="dark"] .border, :root[data-theme="dark"] .border-t, :root[data-theme="dark"] .border-b { border-color: var(--border); }
+:root[data-theme="dark"] pre { background: #080214 !important; color: #c084fc !important; }
+
+[dir="rtl"] { font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
+[dir="rtl"] .text-left { text-align: right; }
+[dir="rtl"] .ml-auto { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .mr-2 { margin-right: 0; margin-left: 0.5rem; }
+[dir="rtl"] .pl-5 { padding-left: 0; padding-right: 1.25rem; }
+.topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.nav-top { color: var(--fg); white-space: nowrap; border: 1px solid var(--border); }
+.nav-top[aria-current="page"] { background: var(--primary); color: #fff; }
+.card.p-0 table td { white-space: nowrap; vertical-align: middle; }
+/* centered standalone pages (login/register/…): keep a gutter on phones */
+body > .mx-auto[class*="max-w-"] { width: calc(100% - 2rem); }

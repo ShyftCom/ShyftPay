@@ -1,0 +1,46 @@
+import { q } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
+import { money, dt } from "@/lib/format";
+import { getT } from "@/lib/i18n";
+import { Shell, Badge } from "@/components/ui";
+import { merchantNav } from "@/lib/nav";
+import { PURPOSES, estimateFee } from "@/lib/transfers";
+import { mask, limitsFor } from "@/lib/banking";
+import { randomUUID } from "node:crypto";
+import { newBeneficiary, approveBeneficiaryAction, disableBeneficiaryAction, newTransfer, approveTransferAction, cancelTransferAction, reconcileAction, recoverAction } from "../../banking-actions";
+const PL: Record<string, string> = { supplier_payment: "Paiement fournisseur", salary: "Salaires", tax: "Impôts / taxes", refund: "Remboursement", own_account: "Compte propre", other: "Autre" };
+export default async function Transfers({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const u = await requireUser("merchant", "banking:read"); const { t, lang } = await getT(); const { m } = await searchParams;
+  const mk = can(u.role, "transfers:create"), ap = can(u.role, "transfers:approve"), bm = can(u.role, "banking:manage");
+  const accs = await q<{ id: string; label: string }>("select a.id, coalesce(a.nickname,i.name) || ' ••••' || a.last4 label from bank_accounts a join institutions i on i.code=a.institution_code where a.org_id=$1 and a.status='verified'", [u.org_id]);
+  const bens = await q<{ id: string; name: string; institution_code: string; last4: string; status: string; name_check: string | null; created_by: string }>("select id,name,institution_code,last4,status,name_check,created_by from beneficiaries where org_id=$1 order by created_at desc", [u.org_id]);
+  const subs = await q<{ id: string; name: string }>("select id,name from sub_accounts where org_id=$1", [u.org_id]);
+  const trs = await q<{ id: string; amount_minor: string; status: string; reference: string; purpose: string; bname: string; created_by: string; scheduled_for: string | null; created_at: string; failure_reason: string | null; note: string | null; fee_estimate_minor: string }>("select t.id,t.amount_minor,t.status,t.reference,t.purpose,b.name bname,t.created_by,t.scheduled_for,t.created_at,t.failure_reason,t.note,t.fee_estimate_minor from transfers t join beneficiaries b on b.id=t.beneficiary_id where t.org_id=$1 order by t.created_at desc limit 50", [u.org_id]);
+  const insts = await q<{ code: string; name: string }>("select code,name from institutions where integration_status<>'not_integrated' and (capabilities->>'transfers')::boolean order by name"); const lim = await limitsFor(u.org_id!);
+  const idem = randomUUID();
+  return (
+    <Shell title={t("nav.transfers")} nav={merchantNav} user={u}>
+      {m && <p className="mb-4 rounded bg-brand-50 p-3 text-sm">{m}</p>}
+      <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-800">Virements SANDBOX orchestrés auprès d’un partenaire simulé : aucun fonds réel. Règle des quatre yeux : le créateur ne peut jamais approuver. Test des cas limites par les centimes du montant : <code>..13</code> rejeté · <code>..99</code> délai dépassé mais exécuté · <code>..98</code> délai dépassé non reçu · <code>..77</code> en cours 20 s.</p>
+      {mk && <form action={newTransfer} className="card mb-6 grid items-end gap-3 text-sm md:grid-cols-4"><h2 className="font-medium md:col-span-4">Nouveau virement</h2><input type="hidden" name="idem" value={idem} />
+        <div><label className="label">Compte source</label><select className="input" name="account" required>{accs.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></div>
+        <div><label className="label">Bénéficiaire (vérifié)</label><select className="input" name="beneficiary" required>{bens.filter((b) => b.status === "verified").map((b) => <option key={b.id} value={b.id}>{b.name} ••••{b.last4}</option>)}</select></div>
+        <div><label className="label">Montant (DZD)</label><input className="input" name="amount" type="number" step="0.01" min="1" required /></div><div><label className="label">Motif</label><select className="input" name="purpose">{PURPOSES.map((p) => <option key={p} value={p}>{PL[p]}</option>)}</select></div>
+        <div className="md:col-span-2"><label className="label">Référence (3-35 car.)</label><input className="input" name="reference" required minLength={3} maxLength={35} /></div><div><label className="label">Planifier (optionnel)</label><input className="input" name="when" type="datetime-local" /></div><div><label className="label">Sous-compte</label><select className="input" name="sub"><option value="">—</option>{subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+        <p className="text-xs text-zinc-500 md:col-span-3">Plafonds : {money(lim.perTransfer, "DZD", lang)} par virement, {money(lim.daily, "DZD", lang)} / 24 h. Frais estimés : ≈ 0,40 % (min 50 DZD), à confirmer par le partenaire.</p><button className="btn">Préparer (MFA)</button></form>}
+      <div className="card mb-6 overflow-x-auto p-0"><h2 className="p-3 font-medium">Virements</h2><table className="w-full text-sm"><thead className="bg-zinc-50 text-left text-xs text-zinc-500"><tr><th className="p-3">Date</th><th>Bénéficiaire</th><th>Montant</th><th>Référence</th><th>Statut</th><th></th></tr></thead>
+        <tbody>{trs.map((r) => <tr key={r.id} className="border-t align-top"><td className="p-3 whitespace-nowrap">{dt(r.created_at, lang)}{r.scheduled_for && <div className="text-xs text-sky-700">planifié {dt(r.scheduled_for, lang)}</div>}</td><td>{r.bname}</td><td className="font-mono tabular-nums">{money(r.amount_minor, "DZD", lang)}<div className="text-xs text-zinc-400">frais ≈ {money(r.fee_estimate_minor, "DZD", lang)}</div></td><td>{r.reference}<div className="text-xs text-zinc-500">{PL[r.purpose]}</div></td>
+          <td><Badge s={r.status === "completed" ? "succeeded" : r.status === "failed" ? "failed" : r.status === "cancelled" ? "rejected" : r.status === "pending_approval" ? "requires_payment_method" : "pending"} /><div className="text-xs text-zinc-500">{r.status}</div>{r.failure_reason && <div className="text-xs text-rose-600">{r.failure_reason}</div>}{r.note && <div className="text-xs text-amber-700">{r.note}</div>}</td>
+          <td className="space-y-1 p-2">{r.status === "pending_approval" && ap && (r.created_by === u.id ? <span className="text-xs text-zinc-400">en attente d’un autre membre</span> : <form action={approveTransferAction.bind(null, r.id)}><button className="btn !py-1 text-xs">Approuver (MFA)</button></form>)}
+            {["pending_approval", "approved", "scheduled", "held"].includes(r.status) && mk && <form action={cancelTransferAction.bind(null, r.id)}><button className="text-xs text-rose-600 underline">Annuler</button></form>}
+            {["pending_reconciliation", "processing"].includes(r.status) && ap && <form action={reconcileAction.bind(null, r.id)}><button className="btn-ghost !py-1 text-xs">Vérifier auprès du partenaire</button></form>}
+            {r.status === "failed" && mk && <form action={recoverAction.bind(null, r.id)}><button className="btn-ghost !py-1 text-xs">Relancer (nouvelle approbation)</button></form>}
+            {["completed", "processing", "failed"].includes(r.status) && <a className="block text-xs text-brand-600" href={`/api/transfers/${r.id}/receipt`}>Reçu PDF</a>}</td></tr>)}</tbody></table>{!trs.length && <p className="p-6 text-sm text-zinc-500">Aucun virement.</p>}</div>
+      <section className="card space-y-3 text-sm"><h2 className="font-medium">Bénéficiaires</h2>
+        {bm && <form action={newBeneficiary} className="grid items-end gap-2 md:grid-cols-5"><input className="input" name="name" placeholder="Nom du bénéficiaire" required minLength={3} /><select className="input" name="institution">{insts.map((i) => <option key={i.code} value={i.code}>{i.name}</option>)}</select><select className="input" name="kind"><option value="bank">RIB</option><option value="ccp">CCP</option></select><input className="input font-mono" name="number" placeholder="N° de compte" required inputMode="numeric" autoComplete="off" /><button className="btn">Créer (MFA)</button></form>}
+        {bens.map((b) => <div key={b.id} className="flex flex-wrap items-center gap-2 border-t pt-2"><b>{b.name}</b><span className="text-zinc-500">{b.institution_code}</span><span className="font-mono">{mask(b.last4)}</span><Badge s={b.status === "verified" ? "verified" : b.status === "disabled" ? "rejected" : "pending"} />{b.name_check && <span className="text-xs text-zinc-500">contrôle du nom (sandbox) : {b.name_check}</span>}
+          <span className="ml-auto flex gap-2">{b.status !== "verified" && bm && (b.created_by === u.id ? <span className="text-xs text-zinc-400">approbation par un autre membre requise</span> : <form action={approveBeneficiaryAction.bind(null, b.id)}><button className="btn-ghost !py-1 text-xs">Approuver (MFA)</button></form>)}{b.status !== "disabled" && bm && <form action={disableBeneficiaryAction.bind(null, b.id)}><button className="text-xs text-rose-600 underline">Désactiver</button></form>}</span></div>)}</section>
+    </Shell>);
+}
+void estimateFee;
