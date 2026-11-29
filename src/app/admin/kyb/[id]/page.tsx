@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import { dt } from "@/lib/format";
 import { Shell, Badge } from "@/components/ui";
 import { adminNav } from "@/lib/nav";
-import { Notice } from "@/components/ref";
+import { Notice, Panel } from "@/components/ref";
 import { isEnc, plain, mask, isVisible, latestDocs, loadForm, validateAll, type Case } from "@/lib/kyb";
 import { takeCase, reviewDoc, requestDoc, noteCase, decideCase } from "../../../kyb-actions";
 
@@ -26,37 +26,45 @@ export default async function CasePage({ params, searchParams }: { params: Promi
   const show = (f: { sensitive?: boolean }, v: unknown) => (isEnc(v) ? (reveal ? String(plain(v)) : mask(v)) : Array.isArray(v) ? v.join(", ") : v === true ? "oui" : String(v ?? "—") || "—");
   const act = (to: string, text: string, tone = "btn-ghost") => <form key={to} action={decideCase.bind(null, id, to)} className="flex gap-2"><input name="note" className="input" placeholder="Justification (obligatoire)" required minLength={3} /><button className={tone}>{text}</button></form>;
   return (
-    <Shell title={`KYB · ${c.org}`} sub={`Dossier de vérification · formulaire v${c.form_version}`} chip="SANDBOX" nav={adminNav} user={u}>
+    <Shell title={`KYB · ${c.org}`} sub={`Dossier de vérification · formulaire v${c.form_version}`} chip="SANDBOX" nav={adminNav} user={u}
+      actions={<>{c.status === "submitted" && <form action={takeCase.bind(null, id)}><button className="btn">Prendre en charge</button></form>}
+        <a className="h-10 px-space-md bg-surface-container-low hover:bg-surface-container text-on-surface rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-colors shadow-sm" href={reveal ? `/admin/kyb/${id}` : `/admin/kyb/${id}?reveal=1`}><span className="material-symbols-outlined text-[18px] text-outline">{reveal ? "visibility_off" : "visibility"}</span>{reveal ? "Masquer les données sensibles" : "Révéler les données sensibles (audité)"}</a></>}>
       {sp.m && <Notice>{sp.m}</Notice>}
-      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm"><Badge s={c.status} /><span className="text-outline">formulaire v{c.form_version}</span>
-        {c.status === "submitted" && <form action={takeCase.bind(null, id)}><button className="btn">Prendre en charge</button></form>}
-        <a className="ms-auto text-primary hover:underline" href={reveal ? `/admin/kyb/${id}` : `/admin/kyb/${id}?reveal=1`}>{reveal ? "Masquer les données sensibles" : "Révéler les données sensibles (audité)"}</a></div>
-      <div className="grid gap-4 lg:grid-cols-3"><div className="space-y-4 lg:col-span-2">
-        {schema.sections.map((sec) => (
-          <div key={sec.id} className="card space-y-2 text-sm"><h2 className="font-medium">{sec.title.fr}</h2>
-            {sec.fields.filter((f) => isVisible(f, c.answers)).map((f) => {
-              if (f.type !== "file") return <div key={f.key} className="flex justify-between gap-4 border-t pt-1"><span className="text-outline">{f.label.fr}</span><span className="text-right">{show(f, c.answers[f.key])}</span></div>;
-              const d = docBy.get(f.key);
-              return <div key={f.key} className="border-t pt-2"><div className="flex flex-wrap items-center gap-2"><span className="text-outline">{f.label.fr}{f.required && " *"}</span>
-                {d ? <><Badge s={d.scan_status !== "clean" ? "rejected" : d.status} /><span className="text-xs">v{d.version} · {d.original_name}{d.expires_on ? ` · exp. ${String(d.expires_on).slice(0, 10)}` : ""}</span>
-                  {d.scan_status === "clean" && <a className="text-xs text-primary hover:underline" href={`/api/kyb/documents/${d.id}`}>Télécharger (audité)</a>}</> : <span className="text-xs text-warning">manquant</span>}</div>
-                {d && c.status === "under_review" && d.scan_status === "clean" && d.status === "pending" && <div className="mt-1 flex flex-wrap gap-2"><form action={reviewDoc.bind(null, id, d.id, true)}><button className="btn-ghost !py-1 text-xs">Approuver</button></form>
-                  <form action={reviewDoc.bind(null, id, d.id, false)} className="flex gap-1"><input name="reason" className="input !py-1 text-xs" placeholder="Motif du rejet" required minLength={3} /><button className="btn-ghost !py-1 text-xs">Rejeter</button></form></div>}
-                {d?.reject_reason && <p className="text-xs text-error">{d.reject_reason}</p>}</div>;
-            })}</div>))}
+      <div className="mb-space-md flex items-center gap-space-sm"><Badge s={c.status} /><span className="font-metric-table text-body-sm text-outline">kyb_{id.replaceAll("-", "").slice(0, 12)}</span></div>
+      <div className="grid gap-gutter lg:grid-cols-3">
+        <div className="space-y-gutter lg:col-span-2">
+          {schema.sections.map((sec) => (
+            <Panel key={sec.id} title={sec.title.fr} flush>
+              <div className="divide-y divide-surface-container">
+                {sec.fields.filter((f) => isVisible(f, c.answers)).map((f) => {
+                  if (f.type !== "file") return <div key={f.key} className="flex justify-between gap-space-md px-space-md py-2.5 hover:bg-surface-container transition-colors"><span className="font-label-md text-label-md text-on-surface-variant">{f.label.fr}</span><span className="text-end font-metric-table text-body-sm text-on-surface break-words min-w-0">{show(f, c.answers[f.key])}</span></div>;
+                  const d = docBy.get(f.key);
+                  return (
+                    <div key={f.key} className="px-space-md py-3 hover:bg-surface-container transition-colors">
+                      <div className="flex flex-wrap items-center gap-space-sm"><span className="font-label-md text-label-md text-on-surface-variant me-auto">{f.label.fr}{f.required && " *"}</span>
+                        {d ? <><Badge s={d.scan_status !== "clean" ? "rejected" : d.status} /><span className="font-metric-table text-body-sm text-outline">v{d.version} · {d.original_name}{d.expires_on ? ` · exp. ${String(d.expires_on).slice(0, 10)}` : ""}</span>
+                          {d.scan_status === "clean" && <a className="font-label-sm text-label-sm text-primary hover:underline" href={`/api/kyb/documents/${d.id}`}>Télécharger (audité)</a>}</> : <span className="chip bg-warning/15 text-warning">manquant</span>}</div>
+                      {d && c.status === "under_review" && d.scan_status === "clean" && d.status === "pending" && <div className="mt-space-sm flex flex-wrap gap-space-sm"><form action={reviewDoc.bind(null, id, d.id, true)}><button className="btn-ghost !min-h-8 !h-8 !py-0 text-xs">Approuver</button></form>
+                        <form action={reviewDoc.bind(null, id, d.id, false)} className="flex gap-1"><input name="reason" className="input !h-8 !py-0 text-xs" placeholder="Motif du rejet" required minLength={3} /><button className="btn-ghost !min-h-8 !h-8 !py-0 text-xs">Rejeter</button></form></div>}
+                      {d?.reject_reason && <p className="mt-1 font-label-sm text-label-sm text-error">{d.reject_reason}</p>}
+                    </div>);
+                })}
+              </div>
+            </Panel>))}
+        </div>
+        <div className="space-y-gutter">
+          <Panel title="Décision"><div className="space-y-space-sm">
+            {Object.keys(problems).length > 0 && <details className="font-label-sm text-label-sm text-warning"><summary className="cursor-pointer">{Object.keys(problems).length} point(s) bloquant la vérification</summary><ul className="list-disc ps-5 mt-1">{Object.entries(problems).map(([k, v]) => <li key={k}>{k} : {v}</li>)}</ul></details>}
+            {c.status === "under_review" && <>{act("verified", "Vérifier", "btn")}{act("rejected", "Rejeter")}{act("restricted", "Restreindre")}</>}
+            {c.status === "submitted" && act("rejected", "Rejeter")}{c.status === "verified" && act("restricted", "Restreindre")}{c.status === "restricted" && <p className="font-label-sm text-label-sm text-outline">Reprise : à relancer via nouvelle prise en charge.</p>}
+            {!["under_review", "submitted", "verified", "restricted"].includes(c.status) && <p className="font-label-sm text-label-sm text-outline">Aucune action possible dans cet état.</p>}</div></Panel>
+          <Panel title="Conformité"><div className="space-y-space-xs">{scr.map((x, i) => <div key={i} className="flex items-center justify-between gap-space-sm font-label-md text-label-md text-on-surface"><span>{x.subject_name}</span><span className="flex items-center gap-1"><Badge s={x.status} />{x.sandbox && <span className="chip bg-warning/15 text-warning !text-[10px]">sandbox</span>}</span></div>)}{!scr.length && <p className="font-label-sm text-label-sm text-outline">Pas encore de screening.</p>}{rcases.map((r) => <a key={r.id} className="block font-label-sm text-label-sm text-primary hover:underline" href={`/admin/risk/${r.id}`}>Dossier {r.category} ({r.status}) →</a>)}</div></Panel>
+          {["submitted", "under_review", "info_required"].includes(c.status) && <Panel title="Demander un document"><form action={requestDoc.bind(null, id)} className="space-y-space-sm"><input name="label" className="input" placeholder="Ex : relevé bancaire récent" required minLength={3} maxLength={150} /><input name="note" className="input" placeholder="Précisions (optionnel)" maxLength={500} /><button className="btn-ghost w-full">Envoyer au marchand</button>
+            {reqs.map((r, i) => <div key={i} className="font-label-sm text-label-sm text-outline">{r.label} — {r.status}</div>)}</form></Panel>}
+          <Panel title="Note interne"><form action={noteCase.bind(null, id)} className="space-y-space-sm"><textarea name="body" className="input" rows={2} required maxLength={2000} /><button className="btn-ghost w-full">Ajouter</button></form></Panel>
+          <Panel title="Historique"><div className="divide-y divide-surface-container">{events.map((e, i) => <div key={i} className="py-2"><div className="font-metric-table text-body-sm text-outline">{dt(e.created_at)} · {e.actor_role ?? "marchand"} {!e.visible_to_merchant && "· interne"}</div><div className="font-label-md text-label-md text-on-surface">{e.body}</div></div>)}</div>
+            {history.length > docs.length && <details className="mt-space-sm font-label-sm text-label-sm text-on-surface-variant"><summary className="cursor-pointer">Versions de documents</summary>{history.map((h, i) => <div key={i} className="font-metric-table text-body-sm">{h.field_key} v{h.version} — {h.status}</div>)}</details>}</Panel>
+        </div>
       </div>
-      <div className="space-y-4">
-        <div className="card space-y-2 text-sm"><h2 className="font-medium">Décision</h2>
-          {Object.keys(problems).length > 0 && <details className="text-xs text-warning"><summary className="cursor-pointer">{Object.keys(problems).length} point(s) bloquant la vérification</summary><ul className="list-disc pl-5">{Object.entries(problems).map(([k, v]) => <li key={k}>{k} : {v}</li>)}</ul></details>}
-          {c.status === "under_review" && <>{act("verified", "Vérifier", "btn")}{act("rejected", "Rejeter")}{act("restricted", "Restreindre")}</>}
-          {c.status === "submitted" && act("rejected", "Rejeter")}{c.status === "verified" && act("restricted", "Restreindre")}{c.status === "restricted" && <p className="text-xs text-outline">Reprise : à relancer via nouvelle prise en charge.</p>}
-          {!["under_review", "submitted", "verified", "restricted"].includes(c.status) && <p className="text-xs text-outline">Aucune action possible dans cet état.</p>}</div>
-        <div className="card space-y-1 text-sm"><h2 className="font-medium">Conformité</h2>{scr.map((x, i) => <div key={i} className="flex items-center justify-between"><span>{x.subject_name}</span><span className="flex items-center gap-1"><Badge s={x.status} />{x.sandbox && <span className="chip bg-warning/15 text-warning !text-[10px]">sandbox</span>}</span></div>)}{!scr.length && <p className="text-xs text-outline">Pas encore de screening.</p>}{rcases.map((r) => <a key={r.id} className="block text-xs text-primary hover:underline" href={`/admin/risk/${r.id}`}>Dossier {r.category} ({r.status}) →</a>)}</div>
-        {["submitted", "under_review", "info_required"].includes(c.status) && <form action={requestDoc.bind(null, id)} className="card space-y-2 text-sm"><h2 className="font-medium">Demander un document</h2><input name="label" className="input" placeholder="Ex : relevé bancaire récent" required minLength={3} maxLength={150} /><input name="note" className="input" placeholder="Précisions (optionnel)" maxLength={500} /><button className="btn-ghost">Envoyer au marchand</button>
-          {reqs.map((r, i) => <div key={i} className="text-xs text-outline">{r.label} — {r.status}</div>)}</form>}
-        <form action={noteCase.bind(null, id)} className="card space-y-2 text-sm"><h2 className="font-medium">Note interne</h2><textarea name="body" className="input" rows={2} required maxLength={2000} /><button className="btn-ghost">Ajouter</button></form>
-        <div className="card space-y-2 text-sm"><h2 className="font-medium">Historique</h2>{events.map((e, i) => <div key={i} className="border-t pt-1"><div className="text-xs text-outline">{dt(e.created_at)} · {e.actor_role ?? "marchand"} {!e.visible_to_merchant && "· interne"}</div>{e.body}</div>)}
-          {history.length > docs.length && <details className="text-xs"><summary className="cursor-pointer">Versions de documents</summary>{history.map((h, i) => <div key={i}>{h.field_key} v{h.version} — {h.status}</div>)}</details>}</div>
-      </div></div>
     </Shell>);
 }
