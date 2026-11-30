@@ -44,6 +44,7 @@ export const T: Record<string, E> = {
   "cu.spent": ["Total payé", "Total spent", "إجمالي المدفوع"], "cu.last": ["Dernier paiement", "Last payment", "آخر دفعة"], "cu.empty": ["Aucun client pour l’instant : ils apparaissent après un premier paiement avec e-mail.", "No customers yet — they appear after a first payment with an email.", "لا يوجد عملاء بعد — يظهرون بعد أول دفعة مع بريد إلكتروني."],
   "nav.balances": ["Soldes", "Balances", "الأرصدة"], "nav.payouts": ["Règlements & virements", "Payouts", "التسويات والتحويلات"],
   "s.completed": ["Terminé", "Completed", "مكتمل"], "s.cancelled": ["Annulé", "Cancelled", "ملغى"], "s.processing": ["En traitement", "Processing", "قيد المعالجة"], "s.scheduled": ["Planifié", "Scheduled", "مجدول"], "s.held": ["Suspendu", "On hold", "معلّق"],
+  "nav.transactions": ["Transactions", "Transactions", "المعاملات"],
   "login.title": ["Connexion", "Sign in", "تسجيل الدخول"], "login.noaccount": ["Pas de compte ?", "No account?", "ليس لديك حساب؟"], "login.registerlink": ["Inscription marchand", "Merchant sign-up", "تسجيل التاجر"],
   "login.mfa_title": ["Vérification en deux étapes", "Two-step verification", "التحقق بخطوتين"], "login.mfa_hint": ["Entrez le code à 6 chiffres de votre application d’authentification, ou un code de récupération.", "Enter the 6-digit code from your authenticator app, or a recovery code.", "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو رمز الاسترداد."],
   "login.code": ["Code", "Code", "الرمز"], "login.verify": ["Vérifier", "Verify", "تحقق"],
