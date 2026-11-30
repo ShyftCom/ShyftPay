@@ -18,7 +18,7 @@ export default async function Setup() {
   const svg = secret ? await QRCode.toString(otpauth(secret, u.email), { type: "svg", margin: 1, width: 192 }) : "";
   return (
     <Shell title={t("sec.setup")} nav={u.kind === "staff" ? adminNav : merchantNav} user={u}>
-      {u.kind === "staff" && <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-800">{t("sec.staff_forced")}</p>}
+      <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-800">{t("sec.staff_forced")}</p>
       {!secret ? <form action={startEnroll}><button className="btn">{t("sec.enable")}</button></form> : (
         <div className="max-w-md space-y-4"><div className="card space-y-3 text-sm"><p>{t("sec.scan")}</p>
           <div className="w-48 rounded bg-white" dangerouslySetInnerHTML={{ __html: svg }} />

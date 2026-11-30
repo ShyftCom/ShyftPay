@@ -36,7 +36,7 @@ export async function getPending(): Promise<User | null> {
 export async function requireUser(kind?: User["kind"], perm?: Perm, opts?: { setup?: boolean }): Promise<User> {
   const u = await getUser();
   if (!u) redirect("/login");
-  if (u.kind === "staff" && !u.totp_enabled && !opts?.setup) redirect("/security/setup"); // mandatory MFA for privileged users
+  if (!u.totp_enabled && !opts?.setup) redirect("/security/setup"); // mandatory MFA (QR + recovery codes) for every account
   if (kind && u.kind !== kind) redirect(u.kind === "staff" ? "/admin" : "/dashboard");
   if (perm && !can(u.role, perm)) redirect("/forbidden");
   return u;

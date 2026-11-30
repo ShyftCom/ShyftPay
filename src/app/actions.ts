@@ -202,7 +202,7 @@ export async function confirmEnroll(_prev: MfaState, fd: FormData): Promise<MfaS
 }
 export async function disableMfa(fd: FormData) {
   const u = await requireUser(undefined, undefined, { setup: true });
-  if (u.kind === "staff") redirect("/security?m=" + clean("Obligatoire pour le personnel"));
+  redirect("/security?m=" + clean("Obligatoire pour tous les comptes"));
   const pw = (await q<{ password_hash: string }>("select password_hash from users where id=$1", [u.id]))[0].password_hash;
   if (!(await verifyPassword(pw, String(fd.get("password") ?? ""))) || !(await checkSecondFactor(u.id, String(fd.get("code") ?? "")))) redirect("/security?m=" + clean("Mot de passe ou code invalide"));
   await q("update users set totp_enabled=false, totp_secret=null where id=$1", [u.id]);
