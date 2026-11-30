@@ -23,7 +23,7 @@ export async function destroySession() {
   if (t) await q("delete from sessions where id=$1", [sha(t)]);
   c.delete(COOKIE);
 }
-const SEL = "select u.id,u.email,u.name,u.kind,u.role,u.org_id,u.totp_enabled,s.mfa_at,s.id sid from sessions s join users u on u.id=s.user_id where s.id=$1 and s.expires_at>now()";
+const SEL = "select u.id,u.email,u.name,u.kind,u.role,u.org_id,u.totp_enabled,s.mfa_at,s.id sid from sessions s join users u on u.id=s.user_id where s.id=$1 and s.expires_at>now() and u.disabled_at is null";
 export async function getUser(): Promise<User | null> {
   const sid = await currentSid(); if (!sid) return null;
   return (await q<User>(SEL + " and s.mfa_ok", [sid]))[0] ?? null;

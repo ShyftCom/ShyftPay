@@ -168,3 +168,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## ClamAV scanning (done)
 - `scan()` is async: heuristics + clamd INSTREAM (`CLAMAV_HOST`), fail-closed (`ScannerUnavailable`); compose `clamav` service; env warning; tests in `tests/clamav.test.ts` (fake clamd server). Callers in kyb/support await it.
+
+## Team management + invitations (done)
+- `/dashboard/team` (perm `team:manage`: owner, administrator): invite by email (7-day single-use link, token hashed, `/invite/[token]` creates a verified member), change role, remove/reactivate (disables account + kills sessions; `users.disabled_at` blocks login and sessions). Rules: owner never grantable, only owner manages administrators, no self-edits, org-scoped, 20 invites/h/org, all actions audited. Template `team_invite` (fr/en/ar). Tests: `tests/team.test.ts` (incl. concurrent acceptance).

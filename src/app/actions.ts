@@ -22,7 +22,7 @@ export async function login(fd: FormData) {
   if (!p.success) redirect("/login?e=Identifiants invalides");
   const ip = (await headers()).get("x-forwarded-for") ?? "local";
   if (!(await throttle(`${ip}:${p.data.email.toLowerCase()}`))) redirect("/login?e=Trop de tentatives, réessayez plus tard");
-  const u = (await q<{ id: string; password_hash: string; kind: string; role: string }>("select id,password_hash,kind,role from users where email=$1", [p.data.email.toLowerCase()]))[0];
+  const u = (await q<{ id: string; password_hash: string; kind: string; role: string }>("select id,password_hash,kind,role from users where email=$1 and disabled_at is null", [p.data.email.toLowerCase()]))[0];
   const ok = u ? await verifyPassword(u.password_hash, p.data.password) : (await verifyPassword("$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21l$ZHVtbXlkdW1teWR1bW15ZHVtbXlkdW1teQ", "x"), false);
   if (!u || !ok) { await audit({ action: "auth.login_failed", meta: { email: p.data.email } }); redirect("/login?e=Identifiants invalides"); }
   const mfa = (await q<{ totp_enabled: boolean }>("select totp_enabled from users where id=$1", [u.id]))[0].totp_enabled;
