@@ -12,7 +12,7 @@ export default function NavLinks({ items }: { items: [string, string][] }) {
     const on = href === best;
     return (
       <Link key={href} href={href} onClick={closeDrawer} aria-current={on ? "page" : undefined}
-        className={`flex items-center gap-space-sm px-space-sm py-space-xs rounded-xl transition-colors ${on ? "bg-surface-container-high text-primary font-semibold shadow-inner" : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"}`}>
+        className={`nav-item${on ? " nav-on" : ""} flex items-center gap-space-sm px-space-sm py-space-xs rounded-xl transition-colors ${on ? "bg-surface-container-high text-primary font-semibold shadow-inner" : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"}`}>
         <span className="material-symbols-outlined text-[20px]">{ICONS[href] ?? "circle"}</span>
         <span className="font-label-md text-label-md">{label}</span>
       </Link>);

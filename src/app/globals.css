@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* `dark:` utilities follow the in-app theme switch (data-theme), not the OS preference */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* Obsidian Kinetic design system — dark (default via system pref) + light.
    Theme is set by <html data-theme="light|dark">. Dark mode re-maps Tailwind's color vars so
    existing utility classes (zinc/white/emerald/...) adapt without touching pages. */
@@ -92,51 +94,52 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 @layer base { *, ::before, ::after { border-color: var(--k-outline-variant); } }
 /* Semantic tokens: same names in both themes (see @theme inline above) */
+/* Stripe-style light theme (measured from the Stripe dashboard): text #1a2c44, brand #533afd, border #d4dee9, panel #f4f7fa */
 :root {
-  --k-background: #F8F7FC;
-  --k-surface: #F8F7FC;
-  --k-surface-dim: #F8F7FC;
+  --k-background: #FFFFFF;
+  --k-surface: #FFFFFF;
+  --k-surface-dim: #FFFFFF;
   --k-surface-bright: #FFFFFF;
-  --k-surface-variant: #E4DDF1;
-  --k-surface-tint: #6D3BD7;
+  --k-surface-variant: #E3E8EE;
+  --k-surface-tint: #533AFD;
   --k-surface-container-lowest: #FFFFFF;
-  --k-surface-container-low: #F5F2FC;
+  --k-surface-container-low: #F4F7FA;
   --k-surface-container: #FFFFFF;
-  --k-surface-container-high: #EDE8F7;
-  --k-surface-container-highest: #E4DDF1;
-  --k-on-surface: #1C1230;
-  --k-on-surface-variant: #655B75;
-  --k-on-background: #1C1230;
-  --k-inverse-surface: #2F2542;
-  --k-inverse-on-surface: #EBDCFF;
-  --k-inverse-primary: #D0BCFF;
-  --k-outline: #766D85;
-  --k-outline-variant: #E4DDEF;
-  --k-primary: #6D3BD7;
+  --k-surface-container-high: #EEF2F6;
+  --k-surface-container-highest: #E3E8EE;
+  --k-on-surface: #1A2C44;
+  --k-on-surface-variant: #3C4F69;
+  --k-on-background: #1A2C44;
+  --k-inverse-surface: #1A2C44;
+  --k-inverse-on-surface: #FFFFFF;
+  --k-inverse-primary: #A79BFF;
+  --k-outline: #697386;
+  --k-outline-variant: #D4DEE9;
+  --k-primary: #533AFD;
   --k-on-primary: #FFFFFF;
-  --k-primary-container: #7C3AED;
+  --k-primary-container: #533AFD;
   --k-on-primary-container: #FFFFFF;
-  --k-primary-fixed: #E9DDFF;
-  --k-primary-fixed-dim: #D0BCFF;
-  --k-secondary: #7B2CBF;
+  --k-primary-fixed: #EFEDFF;
+  --k-primary-fixed-dim: #D6D0FF;
+  --k-secondary: #533AFD;
   --k-on-secondary: #FFFFFF;
-  --k-secondary-container: #6F00BE;
+  --k-secondary-container: #533AFD;
   --k-on-secondary-container: #FFFFFF;
-  --k-secondary-fixed: #F0DBFF;
-  --k-secondary-fixed-dim: #7B2CBF;
-  --k-tertiary: #047857;
+  --k-secondary-fixed: #EFEDFF;
+  --k-secondary-fixed-dim: #533AFD;
+  --k-tertiary: #0E6245;
   --k-on-tertiary: #FFFFFF;
-  --k-tertiary-container: #059669;
+  --k-tertiary-container: #30B130;
   --k-on-tertiary-container: #FFFFFF;
-  --k-error: #BE123C;
+  --k-error: #DF1B41;
   --k-on-error: #FFFFFF;
-  --k-error-container: #FFF1F2;
-  --k-on-error-container: #BE123C;
-  --k-warning: #B45309;
-  --k-shadow-sm: 0 0 0 1px rgba(109,59,215,.10), 0 1px 2px rgba(28,18,48,.05);
-  --k-shadow-md: 0 0 0 1px rgba(109,59,215,.10), 0 2px 6px rgba(28,18,48,.06);
-  --k-shadow-lg: 0 0 0 1px rgba(109,59,215,.12), 0 8px 20px -6px rgba(28,18,48,.14);
-  --k-shadow-xl: 0 0 0 1px rgba(109,59,215,.12), 0 12px 28px -8px rgba(28,18,48,.16);
+  --k-error-container: #FFF0F5;
+  --k-on-error-container: #DF1B41;
+  --k-warning: #C84801;
+  --k-shadow-sm: 0 1px 1px rgba(26,44,68,.06);
+  --k-shadow-md: 0 0 0 1px #D4DEE9, 0 1px 1px rgba(26,44,68,.04);
+  --k-shadow-lg: 0 0 0 1px #D4DEE9, 0 8px 16px -4px rgba(26,44,68,.14);
+  --k-shadow-xl: 0 0 0 1px #D4DEE9, 0 12px 28px -8px rgba(26,44,68,.18);
 }
 :root[data-theme="dark"] {
   --k-background: #180e2a;
@@ -265,3 +268,94 @@ body > .mx-auto[class*="max-w-"] { width: calc(100% - 2rem); }
 .logo-dark { display: none; }
 :root[data-theme="dark"] .logo-light { display: none; }
 :root[data-theme="dark"] .logo-dark { display: inline-block; }
+
+/* ===== Stripe-style LIGHT theme: system font, flat white surfaces, 14px density, 6px controls ===== */
+:root:not([data-theme="dark"]) {
+  --font-inter: -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+  --font-jakarta: -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+  --font-jbmono: ui-monospace, "SF Mono", Menlo, monospace;
+  --text-headline-xl: 28px; --text-headline-xl--line-height: 36px; --text-headline-xl--letter-spacing: 0;
+  --text-headline-lg: 28px; --text-headline-lg--line-height: 36px; --text-headline-lg--letter-spacing: 0;
+  --text-headline-md: 20px; --text-headline-md--line-height: 28px; --text-headline-md--letter-spacing: 0; --text-headline-md--font-weight: 700;
+  --text-headline-sm: 16px; --text-headline-sm--line-height: 24px; --text-headline-sm--letter-spacing: 0; --text-headline-sm--font-weight: 700;
+  --text-metric-display: 28px; --text-metric-display--letter-spacing: 0;
+  --text-metric-table: 14px; --text-metric-table--line-height: 20px; --text-metric-table--letter-spacing: 0; --text-metric-table--font-weight: 400;
+  --text-label-sm: 12px; --text-label-sm--letter-spacing: 0;
+  --radius-lg: 0.25rem; --radius-xl: 0.5rem;
+}
+:root:not([data-theme="dark"]) body { background: #fff; color: #414552; }
+:root:not([data-theme="dark"]) h1, :root:not([data-theme="dark"]) h2, :root:not([data-theme="dark"]) h3 { letter-spacing: 0; color: #1A2C44; }
+:root:not([data-theme="dark"]) .page-title { letter-spacing: 0; font-size: 28px; line-height: 36px; }
+:root:not([data-theme="dark"]) .money, :root:not([data-theme="dark"]) .mono { font-family: inherit; letter-spacing: 0; }
+/* buttons: solid brand, 6px radius, no glow */
+:root:not([data-theme="dark"]) .btn { background-image: none; background: #533AFD; color: #fff; border-radius: 6px; min-height: 32px; height: auto; padding: 4px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 1px 1px rgba(26,44,68,.16); }
+:root:not([data-theme="dark"]) .btn:hover { background: #4434D4; box-shadow: 0 1px 1px rgba(26,44,68,.16); opacity: 1; }
+:root:not([data-theme="dark"]) .btn-ghost { background: #fff; color: #273951; border-radius: 6px; min-height: 32px; padding: 4px 12px; font-size: 14px; font-weight: 600; box-shadow: 0 0 0 1px #D4DEE9, 0 1px 1px rgba(26,44,68,.08); }
+:root:not([data-theme="dark"]) .btn-ghost:hover { background: #F6F8FA; }
+/* inputs */
+:root:not([data-theme="dark"]) .input { height: 36px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px #D4DEE9, 0 1px 1px rgba(26,44,68,.06); }
+:root:not([data-theme="dark"]) textarea.input { height: auto; }
+:root:not([data-theme="dark"]) .input:focus { box-shadow: 0 0 0 1px #533AFD, 0 0 0 4px rgba(83,58,253,.25); }
+:root:not([data-theme="dark"]) .label { font-size: 14px; font-weight: 500; color: #1A2C44; margin-bottom: 4px; }
+/* panels: flat white, 1px border, 8px radius */
+:root:not([data-theme="dark"]) .card { background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px #E3E8EE; }
+:root:not([data-theme="dark"]) .card h2 { font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: 0; }
+:root:not([data-theme="dark"]) .bg-surface-container-low { background-color: #F4F7FA; }
+:root:not([data-theme="dark"]) .rounded-xl { border-radius: 8px; }
+:root:not([data-theme="dark"]) .rounded-lg { border-radius: 6px; }
+/* tables: sentence-case 14px/600 headers, 44px rows, hairline separators, no zebra */
+:root:not([data-theme="dark"]) thead { background: #fff; }
+:root:not([data-theme="dark"]) thead th, :root:not([data-theme="dark"]) table[data-ref] thead { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #1A2C44; padding: 10px 12px; }
+:root:not([data-theme="dark"]) tbody td { padding: 10px 12px; height: 44px; color: #1A2C44; }
+:root:not([data-theme="dark"]) tbody tr { border-top: 1px solid #E3E8EE; }
+:root:not([data-theme="dark"]) tbody tr:hover { background: #F6F8FA; }
+:root:not([data-theme="dark"]) thead tr { border-bottom: 1px solid #D4DEE9; }
+/* status chips: rectangular 4px badges, 12px/600 */
+:root:not([data-theme="dark"]) .chip { border-radius: 4px; font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 6px; letter-spacing: 0; }
+:root:not([data-theme="dark"]) .chip.bg-tertiary\/10 { background: #D7F7C2; color: #0E6245; }
+:root:not([data-theme="dark"]) .chip.bg-error\/10 { background: #FFE7F2; color: #B3093C; }
+:root:not([data-theme="dark"]) .chip.bg-surface-container-highest { background: #EBEEF1; color: #3C4F69; }
+/* shell: 240px sidebar, no tinted header, plain nav with brand-coloured active item */
+:root:not([data-theme="dark"]) .app-aside { background: #fff; box-shadow: none; border-inline-end: 1px solid #E3E8EE; }
+:root:not([data-theme="dark"]) .app-aside-head { background: #fff; }
+:root:not([data-theme="dark"]) .app-header { background: #fff; backdrop-filter: none; box-shadow: none; border-bottom: 1px solid #E3E8EE; }
+:root:not([data-theme="dark"]) .nav-group { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; color: #3C4F69; }
+:root:not([data-theme="dark"]) .nav-item { border-radius: 6px; padding: 6px 8px; color: #1A2C44; }
+:root:not([data-theme="dark"]) .nav-item:hover { background: #F6F8FA; color: #1A2C44; }
+:root:not([data-theme="dark"]) .nav-item.nav-on { background: transparent; box-shadow: none; color: #533AFD; font-weight: 600; }
+:root:not([data-theme="dark"]) .nav-item .material-symbols-outlined { font-size: 20px; }
+:root:not([data-theme="dark"]) .page-glow { display: none; }
+:root:not([data-theme="dark"]) .page-h1 { font-size: 28px; line-height: 36px; font-weight: 700; color: #1A2C44; letter-spacing: 0; }
+:root:not([data-theme="dark"]) .app-search { height: 36px; border-radius: 8px; background: #F4F7FA; box-shadow: none; }
+:root:not([data-theme="dark"]) pre { background: #F6F8FA !important; color: #1A2C44 !important; border: 1px solid #E3E8EE; }
+
+/* ===== Auth pages (login / register), Stripe-style ===== */
+.auth-page { background: #F6F9FC; }
+.auth-card { background: #fff; border-radius: 8px; padding: 32px; box-shadow: 0 0 0 1px #E3E8EE, 0 4px 12px -2px rgba(26,44,68,.08); }
+.auth-title { font-size: 24px; line-height: 32px; font-weight: 700; color: #1A2C44; margin-bottom: 20px; }
+.auth-error { background: #FFF0F5; color: #B3093C; border-radius: 6px; padding: 8px 12px; font-size: 14px; margin-bottom: 16px; }
+.auth-google { width: 100%; height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; background: #fff; color: #1A2C44; font-size: 14px; font-weight: 600; box-shadow: 0 0 0 1px #D4DEE9, 0 1px 1px rgba(26,44,68,.08); }
+.auth-google:disabled { opacity: .6; cursor: not-allowed; }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: #697386; font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: #E3E8EE; }
+.auth-link { color: #533AFD; font-weight: 500; }
+.auth-foot { margin-top: 20px; font-size: 14px; color: #3C4F69; text-align: center; }
+.auth-foot a { color: #533AFD; font-weight: 600; }
+.auth-terms { margin-top: 16px; font-size: 12px; line-height: 16px; color: #697386; text-align: center; }
+:root[data-theme="dark"] .auth-page { background: transparent; }
+:root[data-theme="dark"] .auth-card { background: var(--k-surface-container-low); box-shadow: var(--k-shadow-md); }
+:root[data-theme="dark"] .auth-title { color: var(--k-on-surface); }
+:root[data-theme="dark"] .auth-google { background: var(--k-surface-container-high); color: var(--k-on-surface); box-shadow: none; }
+:root[data-theme="dark"] .auth-foot { color: var(--k-on-surface-variant); }
+:root[data-theme="dark"] .auth-link, :root[data-theme="dark"] .auth-foot a { color: var(--k-primary); }
+
+/* ===== Public site (Stripe-style): big left-weight headline, system font, brand #533afd ===== */
+:root:not([data-theme="dark"]) {
+  --color-brand-50: #EFEDFF; --color-brand-100: #E3DEFF; --color-brand-500: #533AFD; --color-brand-600: #533AFD; --color-brand-700: #4434D4; --color-brand-900: #1A2C44;
+}
+.site-hero h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.08; font-weight: 600; letter-spacing: -0.02em; }
+.site-hero p { font-size: 20px; line-height: 30px; font-weight: 400; max-width: 44rem; margin-inline: auto; }
+:root:not([data-theme="dark"]) .site-hero h1 { color: #1A2C44; }
+:root:not([data-theme="dark"]) .site-hero p { color: #697386; }
+:root:not([data-theme="dark"]) header.sticky { background: rgba(255,255,255,.92); border-bottom: 1px solid #E3E8EE; }
+:root:not([data-theme="dark"]) a.card:hover { box-shadow: 0 0 0 1px #D4DEE9, 0 8px 16px -4px rgba(26,44,68,.14); }

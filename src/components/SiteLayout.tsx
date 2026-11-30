@@ -32,4 +32,4 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       </footer>
     </div>);
 }
-export const PageHead = ({ title, sub }: { title: string; sub?: string }) => <section className="mx-auto max-w-4xl px-4 pb-6 pt-14 text-center"><h1 className="text-4xl font-bold tracking-tight text-brand-900 dark:text-white">{title}</h1>{sub && <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">{sub}</p>}</section>;
+export const PageHead = ({ title, sub }: { title: string; sub?: string }) => <section className="site-hero mx-auto max-w-4xl px-4 pb-6 pt-14 text-center"><h1 className="text-4xl font-bold tracking-tight text-brand-900 dark:text-white">{title}</h1>{sub && <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">{sub}</p>}</section>;

@@ -45,9 +45,9 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
     <div className="bg-background font-body-md text-on-surface antialiased min-h-screen">
       <input id="nav-toggle" type="checkbox" className="peer sr-only" tabIndex={-1} aria-hidden="true" />
       <label htmlFor="nav-toggle" aria-hidden="true" className="fixed inset-0 z-[45] hidden bg-black/50 peer-checked:block lg:!hidden" />
-      <aside className="fixed start-0 top-0 h-full w-72 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between -translate-x-full rtl:translate-x-full peer-checked:translate-x-0 lg:translate-x-0 lg:rtl:translate-x-0 transition-transform duration-200">
+      <aside className="app-aside fixed start-0 top-0 h-full w-60 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between -translate-x-full rtl:translate-x-full peer-checked:translate-x-0 lg:translate-x-0 lg:rtl:translate-x-0 transition-transform duration-200">
         <div className="flex flex-col flex-1 overflow-y-auto">
-          <div className="h-16 px-space-md flex items-center justify-between bg-surface-container-low shrink-0">
+          <div className="app-aside-head h-16 px-space-md flex items-center justify-between bg-surface-container-low shrink-0">
             <Link href="/" className="flex items-center gap-space-sm">
               <div className="flex flex-col gap-1"><Logo className="h-7 w-auto" /><span className="inline-flex items-center gap-space-xs"><span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-[10px] uppercase font-bold tracking-wider leading-none">Sandbox</span><span className="font-label-sm text-label-sm text-on-surface-variant">Payment orchestration</span></span></div>
             </Link>
@@ -56,7 +56,7 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
           <nav className="flex-1 px-space-sm py-space-md space-y-space-xs">
             {groups.map((g, i) => (
               <div key={g.key} className="space-y-space-xs">
-                <div className={`px-space-sm py-space-xs ${i ? "pt-space-sm" : ""}`}><span className="font-label-sm text-label-sm text-outline uppercase tracking-wider font-semibold">{t(g.key)}</span></div>
+                <div className={`px-space-sm py-space-xs ${i ? "pt-space-sm" : ""}`}><span className="nav-group font-label-sm text-label-sm text-outline uppercase tracking-wider font-semibold">{t(g.key)}</span></div>
                 <NavLinks items={g.items.map(([h, k]) => [h, t(k)] as [string, string])} />
               </div>))}
           </nav>
@@ -71,8 +71,8 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
           <div className="flex items-center justify-between text-outline"><span className="font-label-sm text-label-sm">{t("sb.foot")}</span><span className="font-metric-table text-metric-table text-on-surface">{t("sb.foot2")}</span></div>
         </div>
       </aside>
-      <div className="lg:ps-72">
-        <header className="fixed top-0 start-0 lg:start-72 end-0 h-16 bg-surface-dim/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm">
+      <div className="lg:ps-60">
+        <header className="app-header fixed top-0 start-0 lg:start-60 end-0 h-16 bg-surface-dim/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-md lg:px-space-lg flex items-center justify-between gap-space-sm">
           <div className="flex items-center gap-space-md min-w-0">
             <label htmlFor="nav-toggle" className="lg:hidden cursor-pointer p-1 -ms-1 text-on-surface-variant" aria-label="Open menu"><span className="material-symbols-outlined">menu</span></label>
             <div className="hidden xl:flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container-low whitespace-nowrap">

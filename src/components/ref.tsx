@@ -5,10 +5,10 @@ import type { ReactNode } from "react";
 export function PageHead({ title, sub, chip, actions }: { title: string; sub?: string; chip?: string; actions?: ReactNode }) {
   return (
     <div className="relative w-full">
-      <div className="absolute -top-12 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
+      <div className="page-glow absolute -top-12 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md py-space-md">
         <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-space-xs flex-wrap"><h1 className="font-headline-lg text-headline-lg text-on-surface tracking-tight">{title}</h1>{chip && <span className="px-2 py-0.5 rounded bg-surface-container text-tertiary font-metric-table text-[11px] font-semibold tracking-wide">{chip}</span>}</div>
+          <div className="flex items-center gap-space-xs flex-wrap"><h1 className="page-h1 font-headline-lg text-headline-lg text-on-surface tracking-tight">{title}</h1>{chip && <span className="px-2 py-0.5 rounded bg-surface-container text-tertiary font-metric-table text-[11px] font-semibold tracking-wide">{chip}</span>}</div>
           {sub && <p className="font-label-md text-label-md text-on-surface-variant mt-0.5">{sub}</p>}
         </div>
         {actions && <div className="flex items-center flex-wrap gap-space-sm">{actions}</div>}
