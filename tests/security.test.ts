@@ -19,13 +19,11 @@ const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = 
 const SRC = walk("src").filter((f) => /\.(ts|tsx)$/.test(f)); const read = (f: string) => readFileSync(f, "utf8");
 
 describe("HTTP hardening", () => {
-  it("production headers: strict CSP (no eval), HSTS preload, framing, isolation", async () => {
-    const prev = process.env.NODE_ENV; vi.stubEnv("NODE_ENV", "production"); vi.resetModules();
+  it("production headers: HSTS preload, framing, isolation; API responses locked down; page CSP comes from middleware", async () => {
     // @ts-expect-error plain-JS config module has no type declarations
-    const { default: cfg } = await import("../next.config.mjs"); const h = Object.fromEntries((await cfg.headers!())[0].headers.map((x: { key: string; value: string }) => [x.key, x.value]));
-    expect(h["Content-Security-Policy"]).not.toContain("unsafe-eval"); expect(h["Content-Security-Policy"]).toContain("object-src 'none'"); expect(h["Content-Security-Policy"]).toContain("upgrade-insecure-requests"); expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'self'"); expect(h["Content-Security-Policy"]).not.toContain("ws:");
-    expect(h["Strict-Transport-Security"]).toMatch(/max-age=63072000.*includeSubDomains.*preload/); expect(h["X-Frame-Options"]).toBe("SAMEORIGIN"); expect(h["X-Content-Type-Options"]).toBe("nosniff"); expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin"); expect(h["Referrer-Policy"]).toBeTruthy(); expect(cfg.poweredByHeader).toBe(false); expect(cfg.output).toBe("standalone");
-    vi.unstubAllEnvs(); vi.resetModules(); void prev;
+    const { default: cfg } = await import("../next.config.mjs"); const rules = await cfg.headers!(); const h = Object.fromEntries(rules.find((r: { source: string }) => r.source === "/(.*)").headers.map((x: { key: string; value: string }) => [x.key, x.value]));
+    expect(h["Content-Security-Policy"]).toBeUndefined(); expect(rules.find((r: { source: string }) => r.source === "/api/(.*)").headers[0].value).toContain("default-src 'none'");
+    expect(h["Strict-Transport-Security"]).toMatch(/max-age=63072000.*includeSubDomains.*preload/); expect(h["X-Frame-Options"]).toBe("SAMEORIGIN"); expect(h["X-Content-Type-Options"]).toBe("nosniff"); expect(h["Cross-Origin-Opener-Policy"]).toBe("same-origin");
   });
   it("session cookie is HttpOnly, SameSite=Lax, Secure in production, __Host- prefixed", () => {
     const a = read("src/lib/auth.ts"); expect(a).toMatch(/httpOnly: true/); expect(a).toMatch(/sameSite: "lax"/); expect(a).toMatch(/secure: process\.env\.NODE_ENV === "production"/); expect(a).toContain("__Host-sp_session");

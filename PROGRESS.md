@@ -171,3 +171,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## Team management + invitations (done)
 - `/dashboard/team` (perm `team:manage`: owner, administrator): invite by email (7-day single-use link, token hashed, `/invite/[token]` creates a verified member), change role, remove/reactivate (disables account + kills sessions; `users.disabled_at` blocks login and sessions). Rules: owner never grantable, only owner manages administrators, no self-edits, org-scoped, 20 invites/h/org, all actions audited. Template `team_invite` (fr/en/ar). Tests: `tests/team.test.ts` (incl. concurrent acceptance).
+
+## CSP nonces (done)
+- `src/middleware.ts` + `src/lib/csp.ts`: per-request nonce, `strict-dynamic`, theme script by hash (drift-tested), API routes get `default-src 'none'` via next.config. `next.config.mjs` no longer sets a page CSP. Verified: dev browser (no violations, hydration + theme OK), `next build` (no static routes), `scripts/smoke-local.sh` 13/13. Tests: `tests/csp.test.ts`, `tests/security.test.ts`.
