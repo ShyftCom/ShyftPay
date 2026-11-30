@@ -5,6 +5,9 @@ import { logout, setLang } from "@/app/actions";
 import { getT, LANGS } from "@/lib/i18n";
 import ThemeToggle from "@/components/ThemeToggle";
 import NavLinks from "@/components/NavLinks";
+import Shortcuts from "@/components/Shortcuts";
+import DevDrawer, { type DevLabels } from "@/components/DevDrawer";
+import { can } from "@/lib/rbac";
 import SearchBox from "@/components/SearchBox";
 import StackTables from "@/components/StackTables";
 import { PageHead } from "@/components/ref";
@@ -37,8 +40,11 @@ export async function LangSwitch({ dark }: { dark?: boolean }) {
 }
 
 export async function Shell({ title, nav, user, bare, sub, chip, actions, children }: { title: string; nav: [string, string][]; user: { name: string; role: string }; bare?: boolean; sub?: string; chip?: string; actions?: ReactNode; children: ReactNode }) {
-  const { t } = await getT();
+  const { t, lang } = await getT();
   const groups = groupNav(nav);
+  const showDev = nav.some(([h]) => h === "/dashboard/developers") && can(user.role, "developers:manage");
+  const devLabels = Object.fromEntries((["bar", "overview", "keys", "webhooks", "logs", "full", "docs", "loading", "error", "none", "active", "revoked", "expired", "never", "lastUsed", "enabled", "disabled", "close", "open", "retry"] as const).map((k) => [k, t(`dd.${k}`)])) as DevLabels;
+  const scNav = nav.map(([h, k]) => [h, t(k)] as [string, string]);
   const hasPayout = nav.some(([h]) => h === "/dashboard/transfers");
   const initials = user.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
@@ -54,6 +60,7 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
             <label htmlFor="nav-toggle" className="lg:hidden cursor-pointer p-1 text-on-surface-variant" aria-label="Close menu"><span className="material-symbols-outlined">close</span></label>
           </div>
           <nav className="flex-1 px-space-sm py-space-md space-y-space-xs">
+            <Shortcuts items={scNav} label={t("sc.title")} scope={nav.some(([h]) => h.startsWith("/admin")) ? "admin" : "merchant"} />
             {groups.map((g, i) => (
               <div key={g.key} className="space-y-space-xs">
                 <div className={`px-space-sm py-space-xs ${i ? "pt-space-sm" : ""}`}><span className="nav-group font-label-sm text-label-sm text-outline uppercase tracking-wider font-semibold">{t(g.key)}</span></div>
@@ -100,12 +107,13 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
           </div>
         </header>
         <StackTables />
-        <main className="w-full pt-16 bg-background px-margin-mobile lg:px-space-lg min-h-screen overflow-x-clip">
+        <main className={`w-full pt-16 bg-background px-margin-mobile lg:px-space-lg min-h-screen overflow-x-clip ${showDev ? "pb-12" : ""}`}>
           <div className="flex flex-col w-full pb-margin">
             {!bare && <PageHead title={title} sub={sub} chip={chip} actions={actions} />}
             {children}
           </div>
         </main>
+        {showDev && <DevDrawer L={devLabels} lang={lang} />}
       </div>
     </div>);
 }
