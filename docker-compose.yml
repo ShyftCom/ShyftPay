@@ -14,6 +14,12 @@ services:
       MIGRATE_DATABASE_URL: "postgres://shyftpay_owner:${OWNER_DB_PASSWORD:?}@db:5432/shyftpay"
       APP_DB_PASSWORD: "${APP_DB_PASSWORD:?}"
     restart: "no"
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: ["clamdb:/var/lib/clamav"]
+    healthcheck: { test: ["CMD", "/usr/local/bin/clamd-healthcheck"], interval: 30s, timeout: 10s, retries: 10, start_period: 180s }   # first start downloads signatures (minutes)
+    security_opt: ["no-new-privileges:true"]
   app:
     build: { context: ., target: app }
     restart: unless-stopped
@@ -22,10 +28,11 @@ services:
     environment:
       DATABASE_URL: "postgres://shyftpay_app:${APP_DB_PASSWORD:?}@db:5432/shyftpay"
       UPLOAD_DIR: /data/uploads
+      CLAMAV_HOST: clamav
     ports: ["127.0.0.1:3000:3000"]   # terminate TLS in front (reverse proxy / load balancer / WAF)
     volumes: ["uploads:/data/uploads"]
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
-volumes: { pgdata: {}, uploads: {} }
+volumes: { pgdata: {}, uploads: {}, clamdb: {} }

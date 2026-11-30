@@ -165,3 +165,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - `src/lib/storage.ts` is now async with an S3-compatible backend (SSE, prefix, test hook); callers updated; env checks for S3.
 - `src/lib/integrity.ts` daily audit-chain/ledger check with deduped staff alert; `GET /api/metrics` Prometheus gauges (token-gated). Tests: `storage.test.ts`, `integrity.test.ts`.
 - Remaining checklist gaps: CSP nonces (touches design-session layout), ClamAV, provider adapters, OTel traces, team UI/passkeys, durable workflows.
+
+## ClamAV scanning (done)
+- `scan()` is async: heuristics + clamd INSTREAM (`CLAMAV_HOST`), fail-closed (`ScannerUnavailable`); compose `clamav` service; env warning; tests in `tests/clamav.test.ts` (fake clamd server). Callers in kyb/support await it.

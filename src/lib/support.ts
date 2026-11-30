@@ -53,7 +53,7 @@ async function storeFiles(tx: Tx, ticketId: string, messageId: string | null, fi
   for (const f of files) {
     if (!f.data.length) throw new Error("Fichier vide"); if (f.data.length > MAX_BYTES) throw new Error("Fichier trop volumineux (5 Mo max)");
     const kind = sniff(f.data); if (!kind) throw new Error("Type de fichier non autorisé (PDF, PNG ou JPEG)");
-    const sc = scan(f.data, kind.mime); const key = randomUUID(); const { blob, dekEnc } = encryptFile(f.data); await putObject(key, blob);
+    const sc = await scan(f.data, kind.mime); const key = randomUUID(); const { blob, dekEnc } = encryptFile(f.data); await putObject(key, blob);
     await q("insert into ticket_attachments(ticket_id,message_id,original_name,mime,size,sha256,storage_key,dek_enc,scan_status,restricted,uploaded_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [ticketId, messageId, `${safeName(f.name.replace(/\.[^.]*$/, ""))}.${kind.ext}`, kind.mime, f.data.length, sha256(f.data), key, dekEnc, sc.clean ? "clean" : "quarantined", !!f.restricted, by], tx);
     if (!sc.clean) rejected.push(f.name);
   }

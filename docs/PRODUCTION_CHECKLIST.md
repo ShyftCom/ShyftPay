@@ -27,7 +27,7 @@ Nothing here is a claim of certification or compliance. "Code" means the reposit
 ## C. Known gaps before real money (Code work remaining)
 1. ~~Object storage~~ **Done**: S3-compatible adapter (`S3_BUCKET`, SSE AES256/KMS; files are also envelope-encrypted by the app). Presigned direct download is intentionally not used: downloads stream through authorized routes. Still to do: bucket policy (block public access, versioning, lifecycle) on your infra.
 2. **CSP nonces**: `script-src` still needs `'unsafe-inline'` for Next.js bootstrap + the theme-init script; move to per-request nonces.
-3. **Malware scanning**: replace the heuristic with ClamAV/ICAP; quarantine workflow exists.
+3. ~~Malware scanning~~ **Done (ClamAV)**: set `CLAMAV_HOST` (compose service `clamav`). Heuristics run first, then clamd INSTREAM; scanner failure rejects the upload (fail-closed); infected files go to the existing quarantine. Still to do: signature-update monitoring and an ICAP option if your platform requires it.
 4. **Provider adapters**: SATIM/bank/issuer/screening/shipping/e-commerce connectors are not implemented (only sandboxes).
 5. **Observability** (partial): `GET /api/metrics` (Prometheus, `METRICS_TOKEN`) exposes audit-chain, ledger-balance, email-queue lag and webhook backlog gauges. Still to do: OpenTelemetry traces and alert rules on those gauges.
 6. **Scheduled integrity jobs** (partial): daily audit-chain + ledger-balance check alerts staff (`integrity.failed`). Still to do: ledger-vs-partner reconciliation (needs a real partner).

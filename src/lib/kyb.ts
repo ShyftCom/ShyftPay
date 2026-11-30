@@ -189,7 +189,7 @@ export async function addDocument(c: Case, actor: Actor, fieldKey: string, file:
   let exp: string | null = null;
   if (expiresOn) { if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) throw new Error("Date d’expiration invalide"); exp = expiresOn; }
   if (field?.expires && (!exp || new Date(exp) < new Date())) throw new Error("Date d’expiration valide requise pour ce document");
-  const sc = scan(file.data, kind.mime); const key = randomUUID(); const { blob, dekEnc } = encryptFile(file.data); await putObject(key, blob);
+  const sc = await scan(file.data, kind.mime); const key = randomUUID(); const { blob, dekEnc } = encryptFile(file.data); await putObject(key, blob);
   const res = await withTx(async (tx) => {
     const ver = Number((await q<{ v: string }>("select coalesce(max(version),0)+1 v from kyb_documents where case_id=$1 and field_key=$2", [c.id, fieldKey], tx))[0].v);
     const id = (await q<{ id: string }>("insert into kyb_documents(case_id,field_key,version,original_name,mime,size,sha256,storage_key,dek_enc,scan_status,expires_on,uploaded_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id",

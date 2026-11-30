@@ -46,10 +46,10 @@ describe("validation engine", () => {
   });
 });
 describe("files", () => {
-  it("magic-byte sniffing ignores names; EICAR and active PDFs flagged", () => {
+  it("magic-byte sniffing ignores names; EICAR and active PDFs flagged", async () => {
     expect(sniff(PDF)?.mime).toBe("application/pdf"); expect(sniff(PNG)?.mime).toBe("image/png"); expect(sniff(Buffer.from("MZ\x90\x00"))).toBeNull(); expect(sniff(Buffer.from("<script>alert(1)</script>"))).toBeNull();
-    expect(scan(Buffer.from("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"), "image/png").clean).toBe(false);
-    expect(scan(Buffer.from("%PDF-1.4 /JavaScript (app.alert(1))"), "application/pdf").clean).toBe(false); expect(scan(PDF, "application/pdf").clean).toBe(true);
+    expect((await scan(Buffer.from("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"), "image/png")).clean).toBe(false);
+    expect((await scan(Buffer.from("%PDF-1.4 /JavaScript (app.alert(1))"), "application/pdf")).clean).toBe(false); expect((await scan(PDF, "application/pdf")).clean).toBe(true);
   });
   it("envelope encryption roundtrip, per-file keys, tamper detection", () => {
     const a = encryptFile(PDF), b = encryptFile(PDF);
