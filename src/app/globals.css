@@ -260,3 +260,8 @@ body > .mx-auto[class*="max-w-"] { width: calc(100% - 2rem); }
   main table[data-stack] tbody td[data-label=""] { justify-content: flex-end; }
   main .overflow-x-auto:has(> table[data-stack]) { overflow-x: visible; }
 }
+
+/* Logo variants */
+.logo-dark { display: none; }
+:root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: inline-block; }

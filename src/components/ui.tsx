@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import type { ReactNode } from "react";
 import { logout, setLang } from "@/app/actions";
 import { getT, LANGS } from "@/lib/i18n";
@@ -48,8 +49,7 @@ export async function Shell({ title, nav, user, bare, sub, chip, actions, childr
         <div className="flex flex-col flex-1 overflow-y-auto">
           <div className="h-16 px-space-md flex items-center justify-between bg-surface-container-low shrink-0">
             <Link href="/" className="flex items-center gap-space-sm">
-              <span className="h-8 w-8 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center"><span className="material-symbols-outlined text-[20px]">shield_lock</span></span>
-              <div className="flex flex-col"><div className="flex items-center gap-space-xs"><span className="font-headline-sm text-headline-sm text-on-surface tracking-tight leading-none">ShyftPay</span><span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-[10px] uppercase font-bold tracking-wider leading-none">Sandbox</span></div><span className="font-label-sm text-label-sm text-on-surface-variant">Payment orchestration</span></div>
+              <div className="flex flex-col gap-1"><Logo className="h-7 w-auto" /><span className="inline-flex items-center gap-space-xs"><span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-[10px] uppercase font-bold tracking-wider leading-none">Sandbox</span><span className="font-label-sm text-label-sm text-on-surface-variant">Payment orchestration</span></span></div>
             </Link>
             <label htmlFor="nav-toggle" className="lg:hidden cursor-pointer p-1 text-on-surface-variant" aria-label="Close menu"><span className="material-symbols-outlined">close</span></label>
           </div>
