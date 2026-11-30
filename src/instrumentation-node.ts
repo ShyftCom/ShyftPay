@@ -5,7 +5,8 @@ export async function startNode() {
   try { env = process.env.NODE_ENV === "production" ? assertEnv() : checkEnv(); }
   catch (e) { log("error", (e as Error).message); console.error((e as Error).message); process.exit(1); } // Next.js swallows errors thrown from register(): exit explicitly so a misconfigured production pod never serves traffic
   for (const w of env.warnings) log("warn", `config: ${w}`);
-  const { pg, closeDb } = await import("./lib/db"); await pg(); // connect, migrate (dev) and start workers now instead of on the first request
+  const { pg, closeDb } = await import("./lib/db");
+  try { await pg(); } catch (e) { log("error", `database not ready at startup, will retry on first request: ${(e as Error).message}`); } // connect, migrate (dev) and start workers now instead of on the first request; a slow-waking managed database must not kill the instance
   let stopping = false;
   const shutdown = async (sig: string) => {
     if (stopping) return; stopping = true; log("info", `received ${sig}, draining`);

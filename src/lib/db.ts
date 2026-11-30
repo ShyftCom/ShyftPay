@@ -13,7 +13,7 @@ async function makeDriver(): Promise<Driver> {
   if (url) {
     const { default: pg } = await import("pg"); pg.types.setTypeParser(1082, (v: string) => v); // DATE as 'YYYY-MM-DD' (no timezone drift)
     const schema = process.env.PG_SCHEMA; // used by the test-suite to isolate each file inside one database
-    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)), idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000, statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000), ...(schema ? { options: `-c search_path=${schema},public` } : {}) });
+    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)), idleTimeoutMillis: 30_000, connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS ?? (process.env.VERCEL ? 30_000 : 10_000)), statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? 30_000), ...(schema ? { options: `-c search_path=${schema},public` } : {}) });
     pool.on("error", (e) => console.error("[db] idle client error", e.message));
     if (schema) { if (!/^[a-z0-9_]+$/.test(schema)) throw new Error("bad PG_SCHEMA"); await pool.query(`create schema if not exists ${schema}`); }
     return {
@@ -34,7 +34,10 @@ async function init() {
   const { startBackgroundJobs } = await import("./jobs"); if (process.env.DISABLE_BACKGROUND_JOBS !== "1") await startBackgroundJobs();
   return d;
 }
-export function pg(): Promise<Driver> { return g.__inst ? Promise.resolve(g.__inst) : (g.__pg ??= init()); }
+// A failed init (e.g. a serverless database still waking up) must not be cached: reset so the next call retries instead of returning the same rejection forever.
+export function pg(): Promise<Driver> {
+  return g.__inst ? Promise.resolve(g.__inst) : (g.__pg ??= init().catch((e) => { const d = g.__inst; g.__pg = undefined; g.__inst = undefined; void d?.close().catch(() => undefined); throw e; }));
+}
 export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = [], tx?: Tx): Promise<T[]> { const c = tx ?? (await pg()); return (await c.query<T>(sql, params)).rows; }
 export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { return (await pg()).transaction(fn); }
 export async function closeDb() { const d = g.__inst; g.__inst = undefined; g.__pg = undefined; if (d) await d.close(); }
