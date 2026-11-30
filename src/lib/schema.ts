@@ -141,6 +141,9 @@ create table if not exists status_updates(id bigserial primary key, incident_id 
 alter table users add column if not exists disabled_at timestamptz;
 create table if not exists team_invitations(id uuid primary key default gen_random_uuid(), org_id uuid not null references organizations(id), email text not null, role text not null, lang text not null default 'fr', token_hash text unique not null, status text not null default 'pending' check (status in ('pending','accepted','revoked')), invited_by uuid not null references users(id), expires_at timestamptz not null, accepted_user_id uuid references users(id), accepted_at timestamptz, created_at timestamptz not null default now());
 create unique index if not exists team_inv_pending on team_invitations(org_id, lower(email)) where status='pending';
+create table if not exists webauthn_credentials(id uuid primary key default gen_random_uuid(), user_id uuid not null references users(id), credential_id text unique not null, public_key text not null, counter bigint not null default 0, transports text, device_type text, backed_up boolean not null default false, name text not null, created_at timestamptz not null default now(), last_used_at timestamptz);
+create index if not exists webauthn_user on webauthn_credentials(user_id);
+create table if not exists webauthn_challenges(challenge text primary key, kind text not null check (kind in ('register','login')), user_id uuid, expires_at timestamptz not null);
 create or replace trigger jl_immutable before update or delete on journal_lines for each row execute function forbid_mutation();
 create or replace trigger je_immutable before update or delete on journal_entries for each row execute function forbid_mutation();
 create or replace trigger ke_immutable before update or delete on kyb_events for each row execute function forbid_mutation();

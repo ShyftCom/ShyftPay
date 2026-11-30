@@ -4,11 +4,15 @@ import { dt } from "@/lib/format";
 import { getT } from "@/lib/i18n";
 import { Shell } from "@/components/ui";
 import { adminNav, merchantNav } from "@/lib/nav";
-import { startEnroll, revokeSession, revokeOtherSessions } from "../actions";
+import { startEnroll, revokeSession, revokeOtherSessions, removePasskeyAction } from "../actions";
+import { listPasskeys } from "@/lib/webauthn";
+import { PasskeyAdd } from "@/components/PasskeyButtons";
 export default async function Security({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const u = await requireUser(undefined, undefined, { setup: true });
   const { m } = await searchParams; const { t, lang } = await getT();
   const sessions = await q<{ id: string; created_at: string }>("select id,created_at from sessions where user_id=$1 and mfa_ok and expires_at>now() order by created_at desc", [u.id]);
+  const keys = await listPasskeys(u.id);
+  const pl = { login: t("pk.login"), add: t("pk.add"), unsupported: t("pk.unsupported"), failed: t("pk.failed"), stepup: t("pk.stepup"), defaultName: `${t("pk.title").split(" ")[0]} ${keys.length + 1}` };
   return (
     <Shell title={t("sec.title")} nav={u.kind === "staff" ? adminNav : merchantNav} user={u}>
       {m && <p className="mb-4 rounded bg-brand-50 p-3 text-sm">{m}</p>}
@@ -16,6 +20,9 @@ export default async function Security({ searchParams }: { searchParams: Promise
         <div className="card space-y-3 text-sm"><h2 className="font-medium">{t("sec.mfa")}</h2>
           <p>{u.totp_enabled ? <span className="text-emerald-700">● {t("sec.on")}</span> : <span className="text-amber-700">● {t("sec.off")}</span>}{` — ${t("sec.required")}`}</p>
           {!u.totp_enabled && <form action={startEnroll}><button className="btn">{t("sec.enable")}</button></form>}</div>
+        <div className="card space-y-3 text-sm md:col-span-2"><h2 className="font-medium">{t("pk.title")}</h2><p className="text-zinc-600">{t("pk.desc")}</p>
+          {keys.length === 0 ? <p className="text-zinc-500">{t("pk.none")}</p> : keys.map((k) => <div key={k.id} className="flex items-center justify-between border-t py-2"><span><b>{k.name}</b> <span className="text-xs text-zinc-500">{dt(k.created_at, lang)}{k.last_used_at ? ` · ${t("pk.last")} ${dt(k.last_used_at, lang)}` : ""}{k.backed_up ? " · sync" : ""}</span></span><form action={removePasskeyAction.bind(null, k.id)}><button className="text-rose-600 underline">{t("pk.remove")}</button></form></div>)}
+          <PasskeyAdd l={pl} /></div>
         <div className="card space-y-2 text-sm"><h2 className="font-medium">{t("sec.sessions")}</h2>
           {sessions.map((s) => <div key={s.id} className="flex items-center justify-between"><span>{dt(s.created_at, lang)}{s.id === u.sid && <b className="text-emerald-700"> · {t("sec.current")}</b>}</span>
             {s.id !== u.sid && <form action={revokeSession.bind(null, s.id)}><button className="text-rose-600 underline">{t("sec.revoke")}</button></form>}</div>)}

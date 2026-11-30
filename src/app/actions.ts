@@ -231,3 +231,9 @@ export async function revokeOtherSessions() {
   await audit({ actorId: u.id, role: u.role, action: "security.sessions_revoked_all" });
   redirect("/security");
 }
+
+export async function removePasskeyAction(id: string) {
+  const u = await requireUser(undefined, undefined, { setup: true }); await requireStepUp(u);
+  const { removePasskey } = await import("@/lib/webauthn"); try { await removePasskey(u.id, id); } catch { /* already gone */ }
+  redirect("/security");
+}

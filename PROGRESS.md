@@ -174,3 +174,7 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## CSP nonces (done)
 - `src/middleware.ts` + `src/lib/csp.ts`: per-request nonce, `strict-dynamic`, theme script by hash (drift-tested), API routes get `default-src 'none'` via next.config. `next.config.mjs` no longer sets a page CSP. Verified: dev browser (no violations, hydration + theme OK), `next build` (no static routes), `scripts/smoke-local.sh` 13/13. Tests: `tests/csp.test.ts`, `tests/security.test.ts`.
+
+## Passkeys / WebAuthn (done)
+- `src/lib/webauthn.ts` (SimpleWebAuthn v13): registration (resident key + user verification required), username-less login, DB-backed one-shot challenges (multi-replica safe, 5 min), signature-counter compare-and-set, disabled users excluded, RP pinned to `APP_ORIGIN` in production. Routes `/api/webauthn/{register,login}/{options,verify}` (same-origin, throttled; registration needs fresh 2FA if enabled). UI: "Se connecter avec une clé d'accès" on /login, manage on /security. Passkey login = MFA-complete session with fresh step-up. Email + in-app notice on add; audited add/remove/login. Tests: `tests/webauthn.test.ts` with a software ES256 authenticator running the real verification.
+- Not verified here: a real authenticator/biometric prompt (no device in this environment); only the graceful-failure path was exercised in the browser.

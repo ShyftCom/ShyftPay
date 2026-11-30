@@ -31,6 +31,6 @@ Nothing here is a claim of certification or compliance. "Code" means the reposit
 4. **Provider adapters**: SATIM/bank/issuer/screening/shipping/e-commerce connectors are not implemented (only sandboxes).
 5. **Observability** (partial): `GET /api/metrics` (Prometheus, `METRICS_TOKEN`) exposes audit-chain, ledger-balance, email-queue lag and webhook backlog gauges. Still to do: OpenTelemetry traces and alert rules on those gauges.
 6. **Scheduled integrity jobs** (partial): daily audit-chain + ledger-balance check alerts staff (`integrity.failed`). Still to do: ledger-vs-partner reconciliation (needs a real partner).
-7. ~~Team management~~ **Done** (`/dashboard/team`: email invitations, roles, removal). Still to do: passkeys/WebAuthn, phone OTP, device names in the session list, ownership transfer, SSO.
+7. ~~Team management~~ **Done** (`/dashboard/team`: email invitations, roles, removal). ~~Passkeys~~ **Done** (WebAuthn, discoverable + user-verified, used for passwordless login that counts as MFA; manage on `/security`; set `APP_ORIGIN` in production so the RP ID is pinned). Still to do: passkey as step-up for passkey-only staff (TOTP is still mandatory for staff), attestation policy/AAGUID allow-list, phone OTP, device names in the session list, ownership transfer, SSO.
 8. **Redis/Temporal**: background jobs run in-process (safe for several replicas, but without durable workflow tooling).
 9. **Penetration-test findings** will add to this list.
