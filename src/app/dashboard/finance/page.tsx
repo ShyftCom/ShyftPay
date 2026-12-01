@@ -7,6 +7,7 @@ import { Shell } from "@/components/ui";
 import { merchantNav } from "@/lib/nav";
 import { getT } from "@/lib/i18n";
 import { area, scale, smooth, sp } from "@/components/svgpaths";
+import ShyftCard, { expiryOf } from "@/components/ShyftCard";
 
 const mo = (n: number | string, cur = "DZD", lang?: string) => sp(money(n, cur, lang));
 const L = {
@@ -61,8 +62,8 @@ export default async function Dash({ searchParams }: { searchParams: Promise<{ t
     from generate_series(date_trunc('day', now() - interval '29 days'), date_trunc('day', now()), interval '1 day') g(day)
     left join payments p on p.org_id=$1 and p.status in ${OK} and date_trunc('day', p.created_at)=g.day group by g.day order by g.day`, [org]);
   const st = (await q<{ amt: string; n: string }>("select coalesce(sum(amount_minor),0) amt, count(*) n from settlements where org_id=$1 and status='requested'", [org]))[0];
-  const card = (await q<{ id: string; name: string; last4: string | null; brand: string | null; exp_month: number | null; exp_year: number | null; status: string; monthly_minor: string | null; spent: string }>(
-    `select c.id,c.name,c.last4,c.brand,c.exp_month,c.exp_year,c.status,c.monthly_minor,
+  const card = (await q<{ id: string; name: string; cardholder_name: string; type: string; last4: string | null; brand: string | null; exp_month: number | null; exp_year: number | null; status: string; monthly_minor: string | null; spent: string }>(
+    `select c.id,c.name,c.cardholder_name,c.type,c.last4,c.brand,c.exp_month,c.exp_year,c.status,c.monthly_minor,
      coalesce((select sum(amount_minor) from card_transactions t where t.card_id=c.id and t.status='authorized' and t.created_at >= date_trunc('month',now())),0) spent
      from cards c where c.org_id=$1 and c.status in ('active','frozen') order by c.created_at desc limit 1`, [org]))[0];
   const accts = await q<{ nickname: string | null; institution_code: string; last4: string; partner_balance_minor: string | null; status: string }>("select nickname,institution_code,last4,partner_balance_minor,status from bank_accounts where org_id=$1 order by is_default desc, created_at limit 2", [org]);
@@ -170,14 +171,8 @@ export default async function Dash({ searchParams }: { searchParams: Promise<{ t
             <div className="bg-surface-container-low p-space-md rounded-xl shadow-md flex flex-col">
               <div className="flex items-center justify-between mb-space-sm"><span className="font-headline-sm text-headline-sm text-on-surface">{x.card}</span>
                 <Link href={card ? `/dashboard/cards/${card.id}` : "/dashboard/cards"} className="flex items-center gap-1 text-label-sm font-semibold text-primary hover:text-on-surface transition-colors"><span className="material-symbols-outlined text-[16px]">{card?.status === "frozen" ? "lock" : "lock_open"}</span><span>{x.freeze}</span></Link></div>
-              <div className="relative w-full aspect-[1.58/1] rounded-xl p-space-md overflow-hidden bg-gradient-to-tr from-surface-container-lowest via-surface-container to-surface-container-high shadow-xl flex flex-col justify-between">
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent pointer-events-none" />
-                <div className="flex items-center justify-between z-10"><div className="flex items-center gap-1.5"><span className="material-symbols-outlined text-tertiary text-[20px]">contactless</span><span className="font-headline-sm text-headline-sm tracking-wider text-on-surface">SHYFTPAY</span></div><span className="font-label-sm text-[10px] uppercase font-bold tracking-widest text-outline bg-surface-container-lowest px-2 py-0.5 rounded">{x.cardWord}</span></div>
-                <div className="w-10 h-7 rounded bg-secondary-fixed-dim/20 flex flex-col justify-around p-1 z-10"><div className="w-full h-0.5 bg-primary/40" /><div className="w-full h-0.5 bg-primary/40" /></div>
-                {card ? <div className="z-10 flex flex-col"><span className="font-metric-table text-headline-sm text-on-surface tracking-widest font-semibold">•••• •••• •••• {card.last4 ?? "••••"}</span>
-                  <div className="flex items-center justify-between mt-1 text-on-surface-variant font-metric-table text-[11px]"><span>{x.exp} {String(card.exp_month ?? "--").padStart(2, "0")}/{String(card.exp_year ?? "--").slice(-2)}</span><span>CVV •••</span><span className={`${card.status === "active" ? "text-tertiary" : "text-error"} font-bold uppercase`}>{card.status === "active" ? x.active : x.frozen}</span></div></div>
-                  : <div className="z-10 flex flex-col"><span className="font-metric-table text-headline-sm text-outline tracking-widest">•••• •••• •••• ••••</span><Link href="/dashboard/cards" className="mt-1 text-primary font-label-sm text-label-sm font-semibold">{x.cardNone} — {x.cardCta}</Link></div>}
-              </div>
+              {card ? <ShyftCard variant={card.type === "physical" ? "physical-front" : "virtual"} uid="dash" last4={card.last4} name={card.name} holder={card.cardholder_name} expiry={expiryOf(card.exp_month, card.exp_year)} state={card.status === "active" ? "active" : "frozen"} stateLabel={x.frozen} />
+                : <div className="relative"><ShyftCard variant="virtual" uid="dash0" state="inactive" stateLabel={x.cardNone} /><Link href="/dashboard/cards" className="absolute inset-x-0 bottom-3 text-center text-primary-fixed font-label-sm text-label-sm font-semibold hover:underline">{x.cardCta}</Link></div>}
               {card && <div className="mt-space-md flex flex-col gap-1.5">
                 <div className="flex items-center justify-between font-label-sm text-label-sm gap-2"><span className="text-on-surface-variant">{x.spend}</span><span className="font-metric-table text-on-surface font-semibold">{mo(num(card.spent), "DZD", lang)}{card.monthly_minor ? ` / ${mo(num(card.monthly_minor), "DZD", lang)}` : ""}</span></div>
                 <div className="w-full h-2 bg-surface-container-highest rounded-full overflow-hidden"><div className="bg-gradient-to-r from-primary to-primary-container h-full rounded-full" style={{ width: `${card.monthly_minor && num(card.monthly_minor) ? Math.min(100, (num(card.spent) / num(card.monthly_minor)) * 100) : 0}%` }} /></div></div>}

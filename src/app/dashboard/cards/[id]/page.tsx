@@ -8,15 +8,22 @@ import { Shell, Badge } from "@/components/ui";
 import { merchantNav } from "@/lib/nav";
 import { cardStatusAction, replaceCardAction, cardLimitsAction, simulatePurchase, revealAction, activateAction } from "../../../banking-actions";
 import type { Card } from "@/lib/cards";
+import ShyftCard, { expiryOf, type CardState } from "@/components/ShyftCard";
 export default async function CardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const u = await requireUser("merchant", "cards:request"); const { t, lang } = await getT(); const { id } = await params; const { m } = await searchParams; if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const c = (await q<Card>("select * from cards where id=$1 and org_id=$2", [id, u.org_id]))[0]; if (!c) notFound(); const manage = can(u.role, "cards:manage");
   const txs = await q<{ amount_minor: string; merchant_name: string; mcc: string | null; country: string | null; status: string; decline_reason: string | null; created_at: string }>("select amount_minor,merchant_name,mcc,country,status,decline_reason,created_at from card_transactions where card_id=$1 order by created_at desc limit 30", [id]);
+  const st: { state: CardState; label?: string } = c.status === "active" ? { state: "active" } : c.status === "frozen" ? { state: "frozen", label: "Gelée" } : c.status === "ordered" ? { state: "inactive", label: "À activer" } : { state: "inactive", label: c.status === "terminated" ? "Résiliée" : "Inactive" };
+  const exp = expiryOf(c.exp_month, c.exp_year); const short = id.slice(0, 4).toUpperCase();
   const v = (x: string | null) => (x === null ? "" : String(Number(x) / 100));
   return (
     <Shell title={`Carte · ${c.name}`} nav={merchantNav} user={u}>
       {m && <p className="mb-4 rounded bg-brand-50 p-3 text-sm">{m}</p>}
       <div className="grid gap-4 lg:grid-cols-3"><div className="space-y-4 lg:col-span-2">
+        <div className={`grid gap-gutter ${c.type === "physical" ? "sm:grid-cols-2" : "sm:grid-cols-1"}`}>
+          {c.type === "physical" ? <><ShyftCard variant="physical-front" uid={`${short}f`} last4={c.last4} holder={c.cardholder_name} expiry={exp} {...st} stateLabel={st.label} /><ShyftCard variant="physical-back" uid={`${short}b`} cardId={`SP-${short}-${c.last4 ?? "0000"}`} {...st} stateLabel={st.label} /></>
+            : <ShyftCard variant="virtual" uid={`${short}v`} last4={c.last4} name={c.name} expiry={exp} {...st} stateLabel={st.label} />}
+        </div>
         <div className="card space-y-2 text-sm"><div className="flex flex-wrap items-center gap-2"><Badge s={c.status === "active" ? "succeeded" : c.status === "frozen" ? "requires_authentication" : "rejected"} /><b>{c.cardholder_name}</b><span className="font-mono">TEST •••• {c.last4}</span><span className="text-zinc-500">exp. {String(c.exp_month).padStart(2, "0")}/{c.exp_year}</span><span className="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">CARTE DE TEST</span></div>
           <div className="text-xs text-zinc-500">{c.type} · {c.usage}{c.allowed_mcc && ` · MCC ${c.allowed_mcc.join(", ")}`}{c.allowed_countries && ` · pays ${c.allowed_countries.join(", ")}`}{c.valid_until && ` · valide jusqu’au ${dt(c.valid_until, lang)}`}</div>
           {manage && <div className="flex flex-wrap gap-2 pt-1">{c.status === "active" && <form action={cardStatusAction.bind(null, id, "frozen")}><button className="btn-ghost">Geler</button></form>}{c.status === "frozen" && <form action={cardStatusAction.bind(null, id, "active")}><button className="btn-ghost">Dégeler</button></form>}{c.status === "ordered" && <form action={activateAction.bind(null, id)}><button className="btn">Activer la carte reçue</button></form>}
