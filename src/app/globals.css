@@ -359,3 +359,13 @@ body > .mx-auto[class*="max-w-"] { width: calc(100% - 2rem); }
 :root:not([data-theme="dark"]) .site-hero p { color: #697386; }
 :root:not([data-theme="dark"]) header.sticky { background: rgba(255,255,255,.92); border-bottom: 1px solid #E3E8EE; }
 :root:not([data-theme="dark"]) a.card:hover { box-shadow: 0 0 0 1px #D4DEE9, 0 8px 16px -4px rgba(26,44,68,.14); }
+
+/* ===== Light theme typography: same system font for text AND numbers (Stripe measured: 14px/400, figures 20px/400, normal numerals) ===== */
+:root:not([data-theme="dark"]) {
+  --font-metric-table: -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+  --font-metric-display: -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+}
+:root:not([data-theme="dark"]) body { font-variant-numeric: normal; }
+:root:not([data-theme="dark"]) table, :root:not([data-theme="dark"]) .tabular { font-variant-numeric: tabular-nums; } /* keep columns of amounts aligned */
+:root:not([data-theme="dark"]) .app-search { font-size: 14px; }
+:root:not([data-theme="dark"]) input, :root:not([data-theme="dark"]) select, :root:not([data-theme="dark"]) textarea, :root:not([data-theme="dark"]) button { font-family: inherit; }
