@@ -33,7 +33,7 @@ describe("saving a card at checkout (guest -> account)", () => {
     expect(r).toBe(`/pay/${id}?s=succeeded&saved=1`);
     const u = await uid("sara@cust.dz"); expect(u).toBeTruthy(); const [m] = await q<Record<string, unknown>>("select * from payment_methods where user_id=$1", [u]);
     expect(m).toMatchObject({ brand: "visa", last4: "4242", exp_month: 12, exp_year: 2034, provider: "sandbox" }); expect(String(m.provider_token)).toMatch(/^pm_sbx_[0-9a-f]{48}$/); expect(m.consent_at).toBeTruthy();
-    expect(JSON.stringify(m)).not.toContain("4242424242424242"); expect(JSON.stringify(await q("select * from payment_methods"))).not.toMatch(/737|Sara Customer/);
+    expect(JSON.stringify(m)).not.toContain("4242424242424242"); expect(JSON.stringify(await q("select * from payment_methods"))).not.toMatch(/\b737\b|Sara Customer/);
     expect((await q<{ c: string }>("select customer_user_id c from payments where id=$1", [id]))[0].c).toBe(u);
     expect((await q("select 1 from email_messages where to_email='sara@cust.dz' and template='payment_method_saved' and html like '%Visa •••• 4242%'")).length).toBe(1);
   });

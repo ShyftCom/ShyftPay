@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { Shell } from "@/components/ui";
 import { merchantNav } from "@/lib/nav";
@@ -10,6 +11,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
   const { members, invites } = await listTeam(u.org_id!);
   const roles = INVITABLE.filter((r) => canManageRole(u.role, r));
   return (<Shell title="Équipe" nav={merchantNav} user={u}><div className="space-y-6">
+    <p className="text-sm"><Link className="text-brand-600" href="/dashboard/ownership">Transférer la propriété de l’entreprise →</Link></p>
     {e && <p role="alert" className="rounded bg-rose-50 p-2 text-sm text-rose-700">{e}</p>}{ok && <p role="status" className="rounded bg-emerald-50 p-2 text-sm text-emerald-700">OK</p>}
     <form action={inviteAction} className="card grid gap-2 md:grid-cols-4"><input className="input md:col-span-2" name="email" type="email" required placeholder="email@exemple.dz" /><select className="input" name="role">{roles.map((r) => <option key={r}>{r}</option>)}</select><button className="btn">Inviter</button>
       <p className="text-xs text-zinc-500 md:col-span-4">L’invitation expire dans 7 jours. Le propriétaire est le seul à pouvoir attribuer le rôle administrateur ; les droits financiers restent séparés (le créateur d’un virement ne peut pas l’approuver).</p></form>

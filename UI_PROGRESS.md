@@ -26,3 +26,6 @@ Refs: Stitch zips in ~/Downloads (`stitch_fintech_banking_platform_dashboard*.zi
 
 ## Next
 1. Rebuild auth/checkout/track with reference components; re-check merchant pages after the primitive change. 2. Playwright pixel baselines (both themes, 3 sizes). 3. Tablet/RTL pass.
+
+## Auth pages
+- login, register (backend chat, `AuthShell`), and now forgot, reset/[token], login/mfa on the same `AuthShell` (`social={false}` hides the Google button/terms). Light theme there follows the backend chat's Stripe-style palette; dark uses Obsidian Kinetic tokens. Checked light, dark and 375px. Not restyled: customer-login (uses SiteLayout), security/setup (inside Shell).

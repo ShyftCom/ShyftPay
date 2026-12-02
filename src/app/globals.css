@@ -369,3 +369,9 @@ body > .mx-auto[class*="max-w-"] { width: calc(100% - 2rem); }
 :root:not([data-theme="dark"]) table, :root:not([data-theme="dark"]) .tabular { font-variant-numeric: tabular-nums; } /* keep columns of amounts aligned */
 :root:not([data-theme="dark"]) .app-search { font-size: 14px; }
 :root:not([data-theme="dark"]) input, :root:not([data-theme="dark"]) select, :root:not([data-theme="dark"]) textarea, :root:not([data-theme="dark"]) button { font-family: inherit; }
+
+/* auth: notice + muted helper text (both themes) */
+.auth-page { --auth-muted: #3C4F69; }
+:root[data-theme="dark"] .auth-page { --auth-muted: var(--k-on-surface-variant); }
+.auth-notice { background: #E8F7EF; color: #0C6B3F; border-radius: 6px; padding: 8px 12px; font-size: 14px; margin-bottom: 16px; }
+:root[data-theme="dark"] .auth-notice { background: color-mix(in srgb, var(--k-tertiary) 12%, transparent); color: var(--k-tertiary); }

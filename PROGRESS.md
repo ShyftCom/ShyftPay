@@ -209,3 +209,8 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## Public-API adapters (done; UNVERIFIED live)
 - Shopify fulfilment connector (`src/lib/integrations.ts`, webhook route, `/dashboard/integrations`, tables `integrations`/`integration_events`, `payments.external_ref` also accepted by `POST /api/v1/payments`). OpenSanctions screening adapter (`src/lib/screening-opensanctions.ts`; outage => not_configured). Tests: `tests/adapters.test.ts`. SATIM/bank/issuer/carrier adapters need partner docs and credentials: not started, nothing invented.
+
+## Ownership transfer (done)
+- `/dashboard/ownership` + `src/lib/ownership.ts`, table `ownership_transfers` (one active per business), workflow `ownership_transfer`. Owner-only start with password re-entry + fresh 2FA; successor must be an active, email-verified member with 2FA (TOTP or passkey); explicit acceptance (7 days, `OWNERSHIP_TRANSFER_EXPIRY_DAYS`), then a cooling-off delay (24 h, `OWNERSHIP_TRANSFER_DELAY_HOURS`) during which the owner can cancel; everything is re-validated at application and the swap is one locked transaction (old owner becomes administrator). Emails/in-app notices to owner, successor and administrators at each step; audited. Tests: `tests/ownership.test.ts` (full flow through the workflow timers, cancel, decline, expiry, revalidation, concurrent apply).
+- Not built: staff-assisted recovery when the owner cannot sign in.
+- Test fix: saved-card test no longer false-fails when a random token contains "737".
