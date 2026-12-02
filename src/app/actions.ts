@@ -268,3 +268,12 @@ export async function removePasskeyAction(id: string) {
   const { removePasskey } = await import("@/lib/webauthn"); try { await removePasskey(u.id, id); } catch { /* already gone */ }
   redirect("/security");
 }
+
+export async function changePasswordAction(fd: FormData) {
+  const u = await requireUser(undefined, undefined, { setup: true }); await requireStepUp(u);
+  const { changePassword, PasswordError } = await import("@/lib/authmail"); const next = String(fd.get("next") ?? "");
+  let m = "Mot de passe modifié : vos autres appareils ont été déconnectés";
+  if (next !== String(fd.get("confirm") ?? "")) m = "Les deux nouveaux mots de passe ne correspondent pas";
+  else { try { await changePassword(u.id, String(fd.get("current") ?? ""), next, await currentSid()); } catch (e) { if (!(e instanceof PasswordError)) throw e; m = e.message; } }
+  redirect(`/security?m=${encodeURIComponent(m)}`);
+}

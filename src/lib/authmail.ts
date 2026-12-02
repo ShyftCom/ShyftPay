@@ -49,3 +49,21 @@ export async function resetPassword(token: string, password: string) {
 }
 export const tokenValid = async (token: string, kind: "verify" | "reset") => (await q("select 1 from auth_tokens where token_hash=$1 and kind=$2 and used_at is null and expires_at>now()", [sha(token), kind])).length > 0;
 void absolute;
+
+export class PasswordError extends Error {}
+/** Self-service password change: current password required, new one differs and is long enough; every OTHER session is signed out; the owner is emailed. */
+export async function changePassword(userId: string, current: string, next: string, keepSid: string | null) {
+  if (!(await hit(`pwchg:${userId}`, 5, 15 * 60_000))) throw new PasswordError("Trop de tentatives, réessayez plus tard");
+  const u = (await q<{ password_hash: string; email: string; name: string; lang: string; role: string }>("select password_hash,email,name,lang,role from users where id=$1 and disabled_at is null", [userId]))[0];
+  if (!u) throw new PasswordError("Compte introuvable");
+  const { verifyPassword } = await import("./auth-hash");
+  if (!(await verifyPassword(u.password_hash, current))) { await audit({ actorId: userId, role: u.role, action: "auth.password_change_failed" }); throw new PasswordError("Mot de passe actuel incorrect"); }
+  if (next.length < 10 || next.length > 200) throw new PasswordError("Mot de passe : 10 caractères minimum");
+  if (next === current) throw new PasswordError("Le nouveau mot de passe doit être différent");
+  if (next.toLowerCase() === u.email.toLowerCase()) throw new PasswordError("Le mot de passe ne peut pas être votre email");
+  const h = await hashPassword(next);
+  await q("update users set password_hash=$2 where id=$1", [userId, h]);
+  await q("delete from sessions where user_id=$1 and ($2::text is null or id<>$2)", [userId, keepSid]);
+  await emailTo({ to: u.email, template: "password_changed", lang: u.lang, data: { name: u.name } });
+  await audit({ actorId: userId, role: u.role, action: "auth.password_changed" });
+}

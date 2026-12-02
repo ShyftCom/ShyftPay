@@ -192,3 +192,7 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - Using a saved card (`confirmSaved`): requires a signed-in customer with a VERIFIED email and an unexpired, undeleted method owned by them; payment is linked via `payments.customer_user_id`. History for guest payments with the same email only shows after verification (blocks pre-registration hijack).
 - Tests: `tests/savedcards.test.ts`. Kill switch: `SAVED_CARDS=0`.
 - With a real provider the token must come from the provider's vault (hosted fields); the sandbox token only replays a sandbox outcome. Not built: off-session/recurring charges, default card, 3-DS on saved cards, customer password change page (use /forgot).
+
+## Verification link + password change (done)
+- `/verify/[token]` now links to the visitor's own home (`homeFor(kind)`: customer `/account`, merchant `/dashboard`, staff `/admin`, signed-out `/login`). Security page uses the customer nav for customers.
+- Self-service password change on `/security` (all account kinds): current password required, 10+ chars, must differ, not the email, 5 tries/15 min, step-up for 2FA users, other sessions signed out (current kept), notice email, audited (`auth.password_changed` / `auth.password_change_failed`). Tests: `tests/password.test.ts`.
