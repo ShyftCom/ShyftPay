@@ -74,13 +74,6 @@ async function _processQueue(limit = 20) {
   }
   return res;
 }
-const g = globalThis as unknown as { __mailTimer?: NodeJS.Timeout };
-export function startMailLoop() {
-  if (g.__mailTimer || process.env.PG_PATH) return;
-  let busy = false;
-  g.__mailTimer = setInterval(bg(async () => { if (busy) return; busy = true; try { await processQueue(); const { runNotificationJobs } = await import("./notify"); await runNotificationJobs(); const { runSupportJobs } = await import("./support"); await runSupportJobs(); const { runSchedules } = await import("./reports"); await runSchedules(); } catch { /* next tick */ } finally { busy = false; } }), 3000);
-  g.__mailTimer.unref?.();
-}
 export async function retryMessage(actorId: string, id: string) {
   const r = await q("update email_messages set status='queued', attempts=0, next_attempt_at=now(), error=null where id=$1 and status in ('failed','queued')  returning id", [id]); if (!r.length) throw new Error("Message introuvable");
   await audit({ actorId, action: "email.retry", resource: "email_message", resourceId: id });

@@ -1,5 +1,6 @@
 import { registerWorkflow, type WorkflowDef } from "./workflow";
 import { q } from "./db";
+import { registerJobs } from "./recurring";
 /** Business workflows. Rules: ids/timestamps only in state; every step idempotent; no personal data in errors. */
 export const DISPUTE_RESPONSE_HOURS = () => Number(process.env.DISPUTE_RESPONSE_HOURS ?? 48);
 export const PAYMENT_EXPIRY_HOURS = () => Number(process.env.PAYMENT_EXPIRY_HOURS ?? 168);
@@ -39,4 +40,4 @@ export const ownershipTransfer: WorkflowDef = { type: "ownership_transfer", step
   } },
   { name: "apply", run: async (ctx) => { const { applyTransfer } = await import("./ownership"); return { state: { result: await applyTransfer(ctx.run.key) }, next: "end" }; } },
 ] };
-export function registerAll() { registerWorkflow(ownershipTransfer); registerWorkflow(paymentExpiry); registerWorkflow(disputeDeadline); }
+export function registerAll() { registerJobs(); registerWorkflow(ownershipTransfer); registerWorkflow(paymentExpiry); registerWorkflow(disputeDeadline); }

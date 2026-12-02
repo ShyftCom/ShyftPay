@@ -22,8 +22,4 @@ async function _runIntegrityJob(now = new Date()) {
   }
   return r;
 }
-export function startIntegrityLoop() {
-  const g = globalThis as unknown as { __intTimer?: NodeJS.Timeout }; if (g.__intTimer) return;
-  g.__intTimer = setInterval(() => { runIntegrityJob().catch(() => undefined); }, 24 * 3_600_000); g.__intTimer.unref?.();
-}
 export const runIntegrityJob = traced("job.integrity", _runIntegrityJob);

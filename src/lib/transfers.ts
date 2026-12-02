@@ -117,8 +117,6 @@ export async function runTransferJobs() {
   for (const h of held) { await submitTransfer(h.org_id, h.id).catch(() => undefined); }
   return out;
 }
-const g = globalThis as unknown as { __bankTimer?: NodeJS.Timeout };
-export function startBankingLoop() { if (g.__bankTimer || process.env.PG_PATH) return; let busy = false; g.__bankTimer = setInterval(bg(async () => { if (busy) return; busy = true; try { await runTransferJobs(); } catch { /* next */ } finally { busy = false; } }), 5000); g.__bankTimer.unref?.(); }
 
 export async function receiptPdf(orgId: string, id: string) {
   const r = (await q<{ amount_minor: string; reference: string; purpose: string; status: string; completed_at: string | null; created_at: string; fee_estimate_minor: string; provider_ref: string | null; org: string; bname: string; blast: string; alast: string; inst: string }>(

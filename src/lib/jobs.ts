@@ -1,9 +1,9 @@
-/** Background workers. All of them claim work with row leases / compare-and-set / unique keys, so running several replicas is safe. */
+/** Background work. Recurring jobs are durable workflow singletons (see src/lib/recurring.ts); this only seeds them and starts the worker loop, which is safe on every replica. */
 export async function startBackgroundJobs() {
-  (await import("./webhooks")).startDispatcher(); (await import("./billing")).startBillingLoop(); (await import("./mail")).startMailLoop(); (await import("./transfers")).startBankingLoop(); (await import("./integrity")).startIntegrityLoop(); (await import("./workflow")).startWorkflowLoop();
-  const t = setInterval(async () => { try { (await import("./ratelimit")).purgeRateLimits().catch(() => undefined); (await import("./webauthn")).purgeChallenges().catch(() => undefined); } catch { /* next */ } }, 3_600_000); t.unref?.(); (globalThis as unknown as { __rlTimer?: NodeJS.Timeout }).__rlTimer = t;
+  const { ensureRecurringJobs } = await import("./recurring"); const { startWorkflowLoop } = await import("./workflow");
+  await ensureRecurringJobs().catch(() => undefined); startWorkflowLoop();
 }
 export function stopBackgroundJobs() {
-  const g = globalThis as unknown as Record<string, NodeJS.Timeout | undefined>;
-  for (const k of ["__whTimer", "__billTimer", "__mailTimer", "__bankTimer", "__rlTimer", "__intTimer", "__wfTimer"]) { if (g[k]) clearInterval(g[k]); g[k] = undefined; }
+  const g = globalThis as unknown as { __wfTimer?: NodeJS.Timeout };
+  if (g.__wfTimer) clearInterval(g.__wfTimer); g.__wfTimer = undefined;
 }

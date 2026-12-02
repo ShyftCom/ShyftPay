@@ -172,12 +172,6 @@ async function _runBilling(now = new Date()) {
   }
   return out;
 }
-const g = globalThis as unknown as { __billTimer?: NodeJS.Timeout };
-export function startBillingLoop() {
-  if (g.__billTimer || process.env.PG_PATH) return;
-  g.__billTimer = setInterval(bg(() => { runBilling().catch(() => undefined); }), 60_000); g.__billTimer.unref?.();
-}
-
 // ---------- PDF ----------
 type InvRow = { number: string | null; status: string; customer_name: string; customer_email: string; subtotal_minor: string; discount_minor: string; tax_bps: number; tax_minor: string; total_minor: string; currency: string; due_date: string | null; issued_at: string | null; notes: string | null; org: string };
 export async function invoicePdf(invoiceId: string, lang: "fr" | "en" = "fr") {

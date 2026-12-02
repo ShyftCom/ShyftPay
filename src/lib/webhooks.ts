@@ -137,13 +137,6 @@ async function _dispatchDue(limit = 10) {
   for (const r of rows) await attempt(r.id).catch(() => undefined);
   return rows.length;
 }
-const g = globalThis as unknown as { __whTimer?: NodeJS.Timeout };
-export function startDispatcher() {
-  if (g.__whTimer || process.env.PG_PATH) return;
-  let busy = false;
-  g.__whTimer = setInterval(bg(async () => { if (busy) return; busy = true; try { await dispatchDue(); } catch { /* next tick */ } finally { busy = false; } }), 2000);
-  g.__whTimer.unref?.();
-}
 export async function retryDelivery(orgId: string, id: string) {
   const r = await q("update webhook_deliveries set status='pending',attempts=0,next_attempt_at=now(),error=null where id=$1 and endpoint_id in (select id from webhook_endpoints where org_id=$2) and status<>'succeeded' returning id", [id, orgId]);
   if (!r.length) throw new Error("Livraison introuvable");

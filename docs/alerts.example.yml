@@ -41,3 +41,8 @@ groups:
         for: 10m
         labels: { severity: warning }
         annotations: { summary: "Workflow runs are overdue (worker down or stuck)" }
+      - alert: ShyftPayRecurringJobInactive
+        expr: shyftpay_recurring_jobs_inactive > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "A recurring background job (webhooks, mail, billing, banking, integrity) is not running — see /admin/workflows" }
