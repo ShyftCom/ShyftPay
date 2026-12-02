@@ -5,7 +5,7 @@ import { createPayment } from "@/lib/payments";
 import { paymentObject, type PRow } from "@/lib/serialize";
 export const dynamic = "force-dynamic";
 
-const Create = z.object({ amount: z.number().int().min(100).max(1_000_000_000), currency: z.literal("DZD").optional(), description: z.string().max(200).optional(), customer_email: z.string().email().optional(), category: z.enum(["physical", "electronics", "digital", "service"]).optional() }).strict();
+const Create = z.object({ external_ref: z.string().regex(/^[A-Za-z0-9_.:#-]{1,64}$/).optional(), amount: z.number().int().min(100).max(1_000_000_000), currency: z.literal("DZD").optional(), description: z.string().max(200).optional(), customer_email: z.string().email().optional(), category: z.enum(["physical", "electronics", "digital", "service"]).optional() }).strict();
 
 export const POST = withApi("payments:write", async ({ key, req, body, origin }) => {
   const b = Create.parse(body); const idem = idemHeader(req);
@@ -16,7 +16,7 @@ export const POST = withApi("payments:write", async ({ key, req, body, origin })
       return { status: 200, data: paymentObject(ex, origin) };
     }
   }
-  const id = await createPayment(key.org_id, { amount: b.amount, description: b.description, email: b.customer_email, category: b.category, idem: idem ?? undefined });
+  const id = await createPayment(key.org_id, { amount: b.amount, description: b.description, email: b.customer_email, category: b.category, idem: idem ?? undefined, externalRef: b.external_ref });
   const row = (await q<PRow>("select * from payments where id=$1", [id]))[0];
   return { status: 201, data: paymentObject(row, origin) };
 });

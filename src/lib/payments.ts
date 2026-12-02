@@ -40,13 +40,13 @@ export const SANDBOX_CARDS: Record<string, { outcome: "succeeded" | "failed" | "
 
 export type Payment = { card_brand?: string | null; card_last4?: string | null; card_exp_month?: number | null; card_exp_year?: number | null; category?: string; link_id?: string | null; invoice_id?: string | null; id: string; org_id: string; amount_minor: string; currency: string; status: PStatus; description: string | null; customer_email: string | null; fee_bps: number; fee_minor: string; refunded_minor: string; created_at: string; provider: string };
 
-export async function createPayment(orgId: string, i: { amount: number; description?: string; email?: string; idem?: string; category?: string; linkId?: string; invoiceId?: string; couponId?: string }, tx?: Tx) {
+export async function createPayment(orgId: string, i: { amount: number; description?: string; email?: string; idem?: string; category?: string; linkId?: string; invoiceId?: string; couponId?: string; externalRef?: string }, tx?: Tx) {
   if (!Number.isInteger(i.amount) || i.amount < 100 || i.amount > 1_000_000_000) throw new Error("Montant invalide");
   const fee = Math.floor((i.amount * FEE_BPS) / 10_000);
   const r = await q<{ id: string }>(
-    `insert into payments(org_id,amount_minor,status,description,customer_email,fee_bps,fee_minor,idem_key,category,link_id,invoice_id,coupon_id) values($1,$2,'requires_payment_method',$3,$4,$5,$6,$7,$8,$9,$10,$11)
+    `insert into payments(org_id,amount_minor,status,description,customer_email,fee_bps,fee_minor,idem_key,category,link_id,invoice_id,coupon_id,external_ref) values($1,$2,'requires_payment_method',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      on conflict (org_id, idem_key) do update set idem_key=excluded.idem_key returning id`,
-    [orgId, i.amount, i.description ?? null, i.email ?? null, FEE_BPS, fee, i.idem ?? null, ((i.category && ['physical','electronics','digital','service'].includes(i.category)) ? i.category : 'physical'), i.linkId ?? null, i.invoiceId ?? null, i.couponId ?? null], tx);
+    [orgId, i.amount, i.description ?? null, i.email ?? null, FEE_BPS, fee, i.idem ?? null, ((i.category && ['physical','electronics','digital','service'].includes(i.category)) ? i.category : 'physical'), i.linkId ?? null, i.invoiceId ?? null, i.couponId ?? null, i.externalRef ?? null], tx);
   if (!i.invoiceId) { const h = PAYMENT_EXPIRY_HOURS(); if (h > 0) await startWorkflow("payment_expiry", r[0].id, {}, { runAt: new Date(Date.now() + h * 3_600_000), orgId, tx, firstStep: "expire" }); } // durable timer: unpaid payments expire (invoice payments follow the invoice's own due date)
   return r[0].id;
 }

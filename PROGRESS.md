@@ -206,3 +206,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - Engine `src/lib/workflow.ts` + definitions `src/lib/workflow-defs.ts`; tables `workflow_runs`/`workflow_events`; loop started from jobs.ts; admin UI `/admin/workflows` (perm `workflows:manage`, retry/cancel with step-up, audited); metrics `shyftpay_workflow_*`; alert rules in docs/alerts.example.yml. Steps are at-least-once: keep them idempotent, no personal data in workflow state.
 - Workflows: `payment_expiry` (PAYMENT_EXPIRY_HOURS, default 168, 0=off; invoice payments excluded; checkout shows "expiré") and `dispute_deadline` (DISPUTE_RESPONSE_HOURS, default 48: merchant reminder then agent escalation).
 - Tests: tests/workflow.test.ts (PGlite pass 247). TODO next session: run `LC_ALL=C bash scripts/test-pg.sh` (real PG concurrency), restart dev, browser-check /admin/workflows.
+
+## Public-API adapters (done; UNVERIFIED live)
+- Shopify fulfilment connector (`src/lib/integrations.ts`, webhook route, `/dashboard/integrations`, tables `integrations`/`integration_events`, `payments.external_ref` also accepted by `POST /api/v1/payments`). OpenSanctions screening adapter (`src/lib/screening-opensanctions.ts`; outage => not_configured). Tests: `tests/adapters.test.ts`. SATIM/bank/issuer/carrier adapters need partner docs and credentials: not started, nothing invented.

@@ -2,7 +2,7 @@
 export const merchantNav: [string, string][] = [
   ["/dashboard", "nav.overview"], ["/dashboard/analytics", "nav.analytics"], ["/dashboard/reports", "nav.reports"], ["/dashboard/transactions", "nav.transactions"], ["/dashboard/finance", "nav.finance"], ["/dashboard/payments", "nav.payments"], ["/dashboard/balances", "nav.balances"], ["/dashboard/payouts", "nav.payouts"], ["/dashboard/customers", "nav.customers"], ["/dashboard/products", "nav.products"], ["/dashboard/links", "nav.links"], ["/dashboard/banking", "nav.banking"], ["/dashboard/accounts", "nav.accounts"], ["/dashboard/transfers", "nav.transfers"], ["/dashboard/cards", "nav.cards"],
   ["/dashboard/invoices", "nav.invoices"], ["/dashboard/subscriptions", "nav.subscriptions"], ["/dashboard/orders", "nav.orders"],
-  ["/dashboard/onboarding", "nav.onboarding"], ["/dashboard/marketing", "nav.marketing"], ["/dashboard/support", "nav.support"], ["/dashboard/developers", "nav.developers"], ["/dashboard/team", "nav.team"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
+  ["/dashboard/onboarding", "nav.onboarding"], ["/dashboard/marketing", "nav.marketing"], ["/dashboard/support", "nav.support"], ["/dashboard/developers", "nav.developers"], ["/dashboard/team", "nav.team"], ["/dashboard/integrations", "nav.integrations"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
 ];
 
 export const adminNav: [string, string][] = [

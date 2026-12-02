@@ -2,6 +2,7 @@ import { q } from "./db";
 import { audit } from "./audit";
 import { decrypt } from "./crypto";
 import { isEnc } from "./kyb";
+import { makeOpenSanctions } from "./screening-opensanctions";
 
 type Actor = { id: string; role: string };
 export type Match = { list: string; name: string; score: number };
@@ -18,7 +19,9 @@ export const sandboxProvider: ScreeningProvider = {
 /** No real provider is wired: production must plug in an authorized screening vendor. Until then results are 'not_configured', never 'clear'. */
 export function getProvider(): ScreeningProvider | null {
   const p = process.env.SCREENING_PROVIDER ?? (process.env.NODE_ENV === "production" ? "" : "sandbox");
-  return p === "sandbox" ? sandboxProvider : null;
+  if (p === "sandbox") return sandboxProvider;
+  if (p === "opensanctions" && process.env.OPENSANCTIONS_API_KEY) { return makeOpenSanctions({ apiKey: process.env.OPENSANCTIONS_API_KEY, baseUrl: process.env.OPENSANCTIONS_URL, dataset: process.env.OPENSANCTIONS_DATASET, threshold: process.env.OPENSANCTIONS_THRESHOLD ? Number(process.env.OPENSANCTIONS_THRESHOLD) : undefined }); }
+  return null;
 }
 
 const val = (a: Record<string, unknown>, k: string) => { const v = a[k]; if (v === undefined || v === null) return ""; try { return String(isEnc(v) ? decrypt((v as string).slice(4)) : v).trim(); } catch { return ""; } };
@@ -33,7 +36,8 @@ export async function screenOrg(orgId: string, answers: Record<string, unknown>,
   const prov = getProvider(); const created: string[] = [];
   for (const s of subjectsFrom(answers)) {
     if ((await q("select 1 from screenings where org_id=$1 and lower(subject_name)=lower($2) and status<>'not_configured'", [orgId, s.name])).length) continue;
-    const r = prov ? await prov.screen(s.name) : { status: "not_configured" as const, matches: [] as Match[] };
+    // provider outage/timeouts must never read as "clear": the subject stays "not_configured" (a KYB blocker) and is re-screened later
+    const r = prov ? await prov.screen(s.name).catch(() => ({ status: "not_configured" as const, matches: [] as Match[] })) : { status: "not_configured" as const, matches: [] as Match[] };
     await q("delete from screenings where org_id=$1 and lower(subject_name)=lower($2) and status='not_configured'", [orgId, s.name]);
     created.push((await q<{ id: string }>("insert into screenings(org_id,subject_name,subject_role,provider,sandbox,status,matches) values($1,$2,$3,$4,$5,$6,$7) returning id", [orgId, s.name, s.role, prov?.name ?? "none", prov?.sandbox ?? true, r.status, JSON.stringify(r.matches)]))[0].id);
   }

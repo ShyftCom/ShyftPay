@@ -159,6 +159,10 @@ create table if not exists workflow_runs(id uuid primary key default gen_random_
 create index if not exists workflow_due on workflow_runs(next_run_at) where status in ('pending','waiting','running');
 create table if not exists workflow_events(id bigserial primary key, run_id uuid not null references workflow_runs(id), at timestamptz not null default now(), kind text not null, step text, detail jsonb not null default '{}');
 create index if not exists workflow_events_run on workflow_events(run_id, id);
+alter table payments add column if not exists external_ref text check (external_ref ~ '^[A-Za-z0-9_.:#-]{1,64}$');
+create index if not exists payments_ext_ref on payments(org_id, external_ref) where external_ref is not null;
+create table if not exists integrations(id uuid primary key default gen_random_uuid(), org_id uuid not null references organizations(id), kind text not null check (kind in ('shopify')), external_id text not null, secret_enc text not null, active boolean not null default true, created_by uuid references users(id), created_at timestamptz not null default now(), last_event_at timestamptz, unique (kind, external_id));
+create table if not exists integration_events(id bigserial primary key, integration_id uuid not null references integrations(id), event_id text not null, topic text not null, outcome text not null, created_at timestamptz not null default now(), unique (integration_id, event_id));
 create or replace trigger jl_immutable before update or delete on journal_lines for each row execute function forbid_mutation();
 create or replace trigger je_immutable before update or delete on journal_entries for each row execute function forbid_mutation();
 create or replace trigger ke_immutable before update or delete on kyb_events for each row execute function forbid_mutation();
