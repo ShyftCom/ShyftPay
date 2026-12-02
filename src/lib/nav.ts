@@ -10,3 +10,5 @@ export const adminNav: [string, string][] = [
   ["/admin/support", "nav.support"], ["/admin/banking", "nav.banking"], ["/admin/risk", "nav.risk"], ["/admin/compliance", "nav.compliance"], ["/admin/payments", "nav.payments"], ["/admin/orders", "nav.ordersSandbox"], ["/admin/disputes", "nav.disputes"],
   ["/admin/settlements", "nav.settlements"], ["/admin/ledger", "nav.ledger"], ["/admin/audit", "nav.audit"], ["/admin/flags", "nav.flags"], ["/admin/status", "nav.status"], ["/admin/email", "nav.email"], ["/notifications", "nav.notifications"], ["/security", "nav.security"],
 ];
+
+export const customerNav: [string, string][] = [["/account", "nav.account"], ["/security", "nav.security"]];

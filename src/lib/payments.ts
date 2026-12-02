@@ -90,20 +90,32 @@ async function capture(tx: Tx, p: Payment) {
 
 /** Confirm with a sandbox test number. Server-authoritative; browser redirects are never trusted. */
 export type CheckoutCard = CardInput & { email?: string; country?: string; postal?: string };
+type Resolved = { outcome: "succeeded" | "failed" | "requires_authentication"; brand: string; last4: string; expMonth: number | null; expYear: number | null; fp: string; email?: string; country?: string; postal?: string; userId?: string | null };
 /** `input` is either a bare test number (legacy API/tests) or the full checkout card. Only brand/last4/expiry/fingerprint are persisted: never the number, CVC or name. */
-export async function confirmPayment(id: string, input: string | CheckoutCard) {
+export async function confirmPayment(id: string, input: string | CheckoutCard, opts: { userId?: string } = {}) {
   const key = digits(typeof input === "string" ? input : input.pan);
   const card = SANDBOX_CARDS[key];
   const meta = typeof input === "string" ? { brand: detectScheme(key) ?? "unknown", expMonth: null as number | null, expYear: null as number | null } : { brand: validateCard(input).brand as string, expMonth: input.expMonth, expYear: input.expYear < 100 ? 2000 + input.expYear : input.expYear };
   if (!card) throw new Error("Sandbox : utilisez un numéro de test (aucune vraie carte n’est acceptée)");
   const extra = typeof input === "string" ? null : input;
+  return settle(id, { outcome: card.outcome, brand: meta.brand, last4: last4(key), expMonth: meta.expMonth, expYear: meta.expYear, fp: blindIndex("card", key).slice(0, 32), email: extra?.email, country: extra?.country, postal: extra?.postal, userId: opts.userId });
+}
+/** Charge a customer's saved payment method (vault token). The caller must have authorised the customer; this re-checks ownership and that the method is active. No card number exists anywhere in this path. */
+export async function confirmSaved(id: string, userId: string, methodId: string) {
+  const m = (await q<{ id: string; user_id: string; brand: string; last4: string; exp_month: number; exp_year: number; fingerprint: string; sandbox_outcome: Resolved["outcome"] }>("select id,user_id,brand,last4,exp_month,exp_year,fingerprint,sandbox_outcome from payment_methods where id=$1 and user_id=$2 and deleted_at is null", [methodId, userId]))[0];
+  if (!m) throw new Error("Moyen de paiement introuvable");
+  const now = new Date(); if (m.exp_year < now.getUTCFullYear() || (m.exp_year === now.getUTCFullYear() && m.exp_month < now.getUTCMonth() + 1)) throw new Error("Carte expirée");
+  const r = await settle(id, { outcome: m.sandbox_outcome, brand: m.brand, last4: m.last4, expMonth: m.exp_month, expYear: m.exp_year, fp: m.fingerprint, userId, });
+  await audit({ actorId: userId, action: "payment_method.used", resource: "payment_method", resourceId: m.id, meta: { payment: id } }); return r;
+}
+async function settle(id: string, r: Resolved) {
   return withTx(async (tx) => {
     const p = await lock(tx, id);
     if (["requires_payment_method", "failed"].includes(p.status)) {
-      const fp = blindIndex("card", key).slice(0, 32); const email = extra?.email?.trim().toLowerCase();
-      await q("update payments set card_brand=$2, card_last4=$3, card_exp_month=$4, card_exp_year=$5, card_fingerprint=$6, billing_country=coalesce($7,billing_country), billing_postal=coalesce($8,billing_postal), customer_email=coalesce(customer_email,$9) where id=$1",
-        [id, meta.brand, last4(key), meta.expMonth, meta.expYear, fp, /^[A-Za-z]{2}$/.test(extra?.country ?? "") ? extra!.country!.toUpperCase() : null, extra?.postal?.trim().slice(0, 12) || null, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null], tx);
-      Object.assign(p, { card_brand: meta.brand, card_last4: last4(key), card_exp_month: meta.expMonth, card_exp_year: meta.expYear, customer_email: p.customer_email ?? (email || null) });
+      const email = r.email?.trim().toLowerCase();
+      await q("update payments set card_brand=$2, card_last4=$3, card_exp_month=$4, card_exp_year=$5, card_fingerprint=$6, billing_country=coalesce($7,billing_country), billing_postal=coalesce($8,billing_postal), customer_email=coalesce(customer_email,$9), customer_user_id=coalesce($10::uuid,customer_user_id) where id=$1",
+        [id, r.brand, r.last4, r.expMonth, r.expYear, r.fp, /^[A-Za-z]{2}$/.test(r.country ?? "") ? r.country!.toUpperCase() : null, r.postal?.trim().slice(0, 12) || null, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null, r.userId ?? null], tx);
+      Object.assign(p, { card_brand: r.brand, card_last4: r.last4, card_exp_month: r.expMonth, card_exp_year: r.expYear, customer_email: p.customer_email ?? (email || null) });
     }
     if (["requires_payment_method", "failed"].includes(p.status)) {
       await assertPayable(tx, p);
@@ -117,10 +129,10 @@ export async function confirmPayment(id: string, input: string | CheckoutCard) {
     }
     await setStatus(tx, p, "processing");
     await q("update payments set provider_ref=$2 where id=$1", [id, `sbx_${id.slice(0, 8)}`], tx);
-    await setStatus(tx, p, card.outcome);
-    if (card.outcome === "succeeded") await capture(tx, p);
-    await emitEvent(p.org_id, `payment.${card.outcome}` as "payment.succeeded", paymentObject(p), tx);
-    await audit({ action: `payment.${card.outcome}`, resource: "payment", resourceId: id }, tx);
+    await setStatus(tx, p, r.outcome);
+    if (r.outcome === "succeeded") await capture(tx, p);
+    await emitEvent(p.org_id, `payment.${r.outcome}` as "payment.succeeded", paymentObject(p), tx);
+    await audit({ action: `payment.${r.outcome}`, resource: "payment", resourceId: id }, tx);
     return p.status;
   });
 }

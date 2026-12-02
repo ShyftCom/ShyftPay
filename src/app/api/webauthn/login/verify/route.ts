@@ -11,6 +11,6 @@ export async function POST(req: Request) {
     const uid = await verifyLogin(b.response, rp);
     const kind = (await q<{ kind: string }>("select kind from users where id=$1", [uid]))[0]?.kind;
     await createSession(uid, true); // a user-verified passkey is two factors in one: the session is MFA-complete and counts as a fresh step-up
-    return json({ ok: true, redirect: kind === "staff" ? "/admin" : "/dashboard" });
+    return json({ ok: true, redirect: kind === "staff" ? "/admin" : kind === "customer" ? "/account" : "/dashboard" });
   } catch (e) { return fail(e); }
 }

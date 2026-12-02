@@ -185,3 +185,10 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - Lists/detail: merchant `/dashboard/payments` (+ `/dashboard/payments/[id]`), new staff `/admin/payments` (filters: search, status, brand) + `/admin/payments/[id]` (fingerprint + same-card count). API/webhook payment object has `payment_method {type,brand,last4,exp_month,exp_year}`.
 - CIB is chosen by the customer (no reliable public BIN rule); Visa/Mastercard are detected from the number. Real card entry in production needs a certified provider's hosted fields (PCI scope) — not implemented.
 - Dev server: another project occupies port 3000 on this Mac; ShyftPay was run on 3001. Never `pkill -f "next dev"` (it kills other projects' servers).
+
+## Customer accounts + saved cards (done)
+- Customer = `users.kind='customer'` (no org), sign-up at `/account/signup` or inline at checkout; area `/account` (saved cards, payment history, resend verification). Login/passkey/requireUser redirect customers to `/account`.
+- "Save my card": after a SUCCEEDED payment the card becomes a vault token row in `payment_methods` (`pm_sbx_…` sandbox token; brand, last4, expiry, fingerprint, consent timestamp) — never the PAN/CVC/name. Guests create the account in the same step (password validated and email checked BEFORE charging); declined/3-DS payments save nothing. Max 10 cards, deduped by fingerprint, soft-delete = instant revoke, audited (`payment_method.saved/used/removed`), email notice.
+- Using a saved card (`confirmSaved`): requires a signed-in customer with a VERIFIED email and an unexpired, undeleted method owned by them; payment is linked via `payments.customer_user_id`. History for guest payments with the same email only shows after verification (blocks pre-registration hijack).
+- Tests: `tests/savedcards.test.ts`. Kill switch: `SAVED_CARDS=0`.
+- With a real provider the token must come from the provider's vault (hosted fields); the sandbox token only replays a sandbox outcome. Not built: off-session/recurring charges, default card, 3-DS on saved cards, customer password change page (use /forgot).

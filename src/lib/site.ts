@@ -72,4 +72,4 @@ export const LEGAL: Legal[] = [
 export const legalBySlug = (s: string) => LEGAL.find((d) => d.slug === s);
 
 export const PUBLIC_PATHS = ["/", "/pricing", "/trust", "/integrations", "/about", "/contact", "/help", "/status", "/developers", "/customer-login", "/register", "/login", "/support", ...PRODUCTS.map((p) => `/products/${p.slug}`), ...LEGAL.map((d) => `/legal/${d.slug}`), ...FAQ.map((f) => `/help/${f.slug}`)];
-export const PRIVATE_PREFIXES = ["/admin", "/dashboard", "/api", "/track", "/support/t", "/pay", "/i/", "/l/", "/security", "/notifications", "/reset", "/verify", "/unsubscribe", "/dev/", "/cards", "/invite"];
+export const PRIVATE_PREFIXES = ["/admin", "/dashboard", "/api", "/track", "/support/t", "/pay", "/i/", "/l/", "/security", "/notifications", "/reset", "/verify", "/unsubscribe", "/dev/", "/cards", "/invite", "/account"];

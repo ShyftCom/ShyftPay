@@ -13,7 +13,7 @@ import { notifyUser } from "@/lib/notify";
 import { sendVerification } from "@/lib/authmail";
 import { audit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
-import { completeAuth, confirmPayment, createPayment, refundPayment } from "@/lib/payments";
+import { completeAuth, confirmPayment, confirmSaved, createPayment, refundPayment } from "@/lib/payments";
 
 const clean = (s: string) => encodeURIComponent(s);
 
@@ -29,7 +29,7 @@ export async function login(fd: FormData) {
   await createSession(u.id, !mfa);
   await audit({ actorId: u.id, role: u.role, action: mfa ? "auth.password_ok_mfa_pending" : "auth.login" });
   if (!mfa) await notifyUser(u.id, { category: "security", template: "new_login", data: { when: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC" }, url: "/security", inApp: { title: "Nouvelle connexion" } });
-  redirect(mfa ? "/login/mfa" : u.kind === "staff" ? "/admin" : "/dashboard");
+  redirect(mfa ? "/login/mfa" : u.kind === "staff" ? "/admin" : u.kind === "customer" ? "/account" : "/dashboard");
 }
 export async function logout() { await destroySession(); redirect("/"); }
 
@@ -58,21 +58,43 @@ export async function newPayment(fd: FormData) {
   redirect(`/dashboard/payments?link=${id}`);
 }
 
-/** Card checkout. The PAN/CVC/name only live in this request's memory: they are never logged, never put in a URL, never persisted (only brand, last 4, expiry and a keyed fingerprint are). Errors are generic and never echo input. */
+/** Card checkout. The PAN/CVC/name only live in this request's memory: they are never logged, never put in a URL, never persisted (only brand, last 4, expiry and a keyed fingerprint are). Errors are generic and never echo input.
+ *  "Save my card" (customer accounts): after a SUCCEEDED payment the card is stored as a vault token; guests create a customer account in the same step. Saved cards are only usable by their verified-email owner. */
 export async function pay(id: string, fd: FormData) {
   let to = `/pay/${id}`;
   try {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Paiement introuvable");
     const ip = ((await headers()).get("x-forwarded-for") ?? "local").split(",")[0].trim();
     if (!(await throttle(`card:${id}`, 6, 15 * 60_000)) || !(await throttle(`cardip:${ip}`, 30, 3_600_000))) throw new Error("Trop de tentatives, réessayez plus tard");
-    const exp = String(fd.get("exp") ?? "").split("/").map((x) => x.trim()); const scheme = String(fd.get("scheme") ?? "");
-    const { CardError, SCHEMES } = await import("@/lib/cardmeta");
-    if (!(SCHEMES as string[]).includes(scheme)) throw new CardError("Type de carte invalide");
-    try { const s = await confirmPayment(id, { pan: String(fd.get("pan") ?? ""), expMonth: Number(exp[0]), expYear: Number(exp[1]), cvc: String(fd.get("cvc") ?? ""), scheme: scheme as "cib", name: String(fd.get("name") ?? ""), email: String(fd.get("email") ?? ""), country: String(fd.get("country") ?? ""), postal: String(fd.get("postal") ?? "") }); to += `?s=${s}`; }
-    finally { void fd; }
-  } catch (e) { const known = e instanceof Error && /^(Sandbox|Trop|Ce |Cette |Paiement introuvable|Numéro|Carte|Date|Code|Type de carte)/.test(e.message); to += `?err=${clean(known ? e.message : "Paiement impossible")}`; }
+    const me = await getUser(); const cust = me?.kind === "customer" ? me : null; const pm = String(fd.get("pm") ?? "");
+    const { CardError, SCHEMES } = await import("@/lib/cardmeta"); const C = await import("@/lib/customer");
+    let status: string; let saved: "1" | "0" | null = null;
+    if (pm) {
+      if (!cust) throw new C.CustomerError("Connectez-vous pour utiliser une carte enregistrée");
+      if (!(await C.isVerified(cust.id))) throw new C.CustomerError("Vérifiez votre email pour utiliser vos cartes enregistrées");
+      status = await confirmSaved(id, cust.id, pm);
+    } else {
+      const exp = String(fd.get("exp") ?? "").split("/").map((x) => x.trim()); const scheme = String(fd.get("scheme") ?? "");
+      if (!(SCHEMES as string[]).includes(scheme)) throw new CardError("Type de carte invalide");
+      const email = String(fd.get("email") ?? "").trim(), name = String(fd.get("name") ?? ""), wantSave = fd.get("save") === "on" && C.savedCardsEnabled() && (!me || !!cust), password = String(fd.get("password") ?? "");
+      if (wantSave) {
+        if (fd.get("consent") !== "on") throw new C.CustomerError("Consentement requis pour enregistrer la carte");
+        if (!cust) { if (password.length < 10) throw new C.CustomerError("Mot de passe : 10 caractères minimum"); if (await C.emailExists(email)) throw new C.CustomerError("Un compte existe déjà avec cet email : connectez-vous pour enregistrer votre carte"); }
+      }
+      status = await confirmPayment(id, { pan: String(fd.get("pan") ?? ""), expMonth: Number(exp[0]), expYear: Number(exp[1]), cvc: String(fd.get("cvc") ?? ""), scheme: scheme as "cib", name, email, country: String(fd.get("country") ?? ""), postal: String(fd.get("postal") ?? "") }, { userId: cust?.id });
+      if (wantSave) {
+        saved = "0";
+        if (status === "succeeded") { try {
+          let uid = cust?.id; if (!uid) { uid = await C.createCustomer({ email, name, password, lang: await getLangSafe() }); await q("update payments set customer_user_id=$2 where id=$1 and customer_user_id is null", [id, uid]); await createSession(uid); }
+          await C.saveCardFromPayment(uid, id, true); saved = "1";
+        } catch { saved = "0"; } }
+      }
+    }
+    to += `?s=${status}${saved ? `&saved=${saved}` : ""}`;
+  } catch (e) { const known = e instanceof Error && (e.constructor.name === "CustomerError" || /^(Sandbox|Trop|Ce |Cette |Paiement introuvable|Numéro|Carte|Date|Code|Type de carte|Moyen)/.test(e.message)); to += `?err=${clean(known ? e.message : "Paiement impossible")}`; }
   redirect(to);
 }
+const getLangSafe = async () => { try { const { getLang } = await import("@/lib/i18n"); return await getLang(); } catch { return "fr"; } };
 export async function authDecision(id: string, approve: boolean) {
   let s = "failed"; try { s = await completeAuth(id, approve); } catch { /* already resolved */ }
   redirect(`/pay/${id}?s=${s}`);
@@ -185,7 +207,7 @@ export async function verifyLoginMfa(fd: FormData) {
   await q("update sessions set mfa_ok=true, mfa_at=now() where id=$1", [u.sid]);
   await audit({ actorId: u.id, role: u.role, action: "auth.login" });
   await notifyUser(u.id, { category: "security", template: "new_login", data: { when: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC" }, url: "/security", inApp: { title: "Nouvelle connexion" } });
-  redirect(u.kind === "staff" ? "/admin" : "/dashboard");
+  redirect(u.kind === "staff" ? "/admin" : u.kind === "customer" ? "/account" : "/dashboard");
 }
 export async function startEnroll() {
   const u = await requireUser(undefined, undefined, { setup: true });
