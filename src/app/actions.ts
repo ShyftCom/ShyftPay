@@ -58,10 +58,19 @@ export async function newPayment(fd: FormData) {
   redirect(`/dashboard/payments?link=${id}`);
 }
 
+/** Card checkout. The PAN/CVC/name only live in this request's memory: they are never logged, never put in a URL, never persisted (only brand, last 4, expiry and a keyed fingerprint are). Errors are generic and never echo input. */
 export async function pay(id: string, fd: FormData) {
   let to = `/pay/${id}`;
-  try { const s = await confirmPayment(id, String(fd.get("card") ?? "")); to += `?s=${s}`; }
-  catch (e) { to += `?err=${clean((e as Error).message)}`; }
+  try {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Paiement introuvable");
+    const ip = ((await headers()).get("x-forwarded-for") ?? "local").split(",")[0].trim();
+    if (!(await throttle(`card:${id}`, 6, 15 * 60_000)) || !(await throttle(`cardip:${ip}`, 30, 3_600_000))) throw new Error("Trop de tentatives, réessayez plus tard");
+    const exp = String(fd.get("exp") ?? "").split("/").map((x) => x.trim()); const scheme = String(fd.get("scheme") ?? "");
+    const { CardError, SCHEMES } = await import("@/lib/cardmeta");
+    if (!(SCHEMES as string[]).includes(scheme)) throw new CardError("Type de carte invalide");
+    try { const s = await confirmPayment(id, { pan: String(fd.get("pan") ?? ""), expMonth: Number(exp[0]), expYear: Number(exp[1]), cvc: String(fd.get("cvc") ?? ""), scheme: scheme as "cib", name: String(fd.get("name") ?? ""), email: String(fd.get("email") ?? ""), country: String(fd.get("country") ?? ""), postal: String(fd.get("postal") ?? "") }); to += `?s=${s}`; }
+    finally { void fd; }
+  } catch (e) { const known = e instanceof Error && /^(Sandbox|Trop|Ce |Cette |Paiement introuvable|Numéro|Carte|Date|Code|Type de carte)/.test(e.message); to += `?err=${clean(known ? e.message : "Paiement impossible")}`; }
   redirect(to);
 }
 export async function authDecision(id: string, approve: boolean) {

@@ -7,11 +7,13 @@ import { merchantNav } from "@/lib/nav";
 import { newPayment, refund } from "../../actions";
 import { randomUUID } from "node:crypto";
 import { getT } from "@/lib/i18n";
-type P = { id: string; amount_minor: string; status: string; description: string | null; refunded_minor: string; created_at: string };
+import Link from "next/link";
+import { CardLabel } from "@/components/CardBrand";
+type P = { id: string; amount_minor: string; status: string; description: string | null; refunded_minor: string; created_at: string; customer_email: string | null; card_brand: string | null; card_last4: string | null; card_exp_month: number | null; card_exp_year: number | null };
 export default async function Payments({ searchParams }: { searchParams: Promise<{ link?: string; m?: string }> }) {
   const u = await requireUser("merchant", "payments:read"); const { t, lang } = await getT();
   const { link, m } = await searchParams;
-  const rows = await q<P>("select id,amount_minor,status,description,refunded_minor,created_at from payments where org_id=$1 order by created_at desc limit 100", [u.org_id]);
+  const rows = await q<P>("select id,amount_minor,status,description,refunded_minor,created_at,customer_email,card_brand,card_last4,card_exp_month,card_exp_year from payments where org_id=$1 order by created_at desc limit 100", [u.org_id]);
   return (
     <Shell title={t("nav.payments")} nav={merchantNav} user={u}>
       {m && <p className="mb-4 rounded bg-brand-50 p-3 text-sm">{m}</p>}
@@ -25,11 +27,11 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           <button className="btn">{t("c.create_link")}</button>
         </form>)}
       <div className="card overflow-x-auto p-0"><table className="w-full text-sm">
-        <thead className="bg-zinc-50 text-left text-xs text-zinc-500"><tr><th className="p-3">Date</th><th>{t("c.description")}</th><th>Montant</th><th>Statut</th><th>Remboursé</th><th></th></tr></thead>
+        <thead className="bg-zinc-50 text-left text-xs text-zinc-500"><tr><th className="p-3">Date</th><th>{t("c.description")}</th><th>Montant</th><th>Statut</th><th>Moyen de paiement</th><th>Client</th><th>Remboursé</th><th></th></tr></thead>
         <tbody>{rows.map((p) => {
           const left = num(p.amount_minor) - num(p.refunded_minor);
           return <tr key={p.id} className="border-t align-top">
-            <td className="p-3 whitespace-nowrap">{dt(p.created_at, lang)}</td><td>{p.description ?? "—"}</td><td>{money(p.amount_minor, "DZD", lang)}</td><td><Badge s={p.status} /></td><td>{money(p.refunded_minor, "DZD", lang)}</td>
+            <td className="p-3 whitespace-nowrap">{dt(p.created_at, lang)}</td><td><Link className="text-brand-600" href={`/dashboard/payments/${p.id}`}>{p.description ?? "—"}</Link></td><td>{money(p.amount_minor, "DZD", lang)}</td><td><Badge s={p.status} /></td><td><CardLabel brand={p.card_brand} last4={p.card_last4} exp={[p.card_exp_month, p.card_exp_year]} /></td><td>{p.customer_email ?? "—"}</td><td>{money(p.refunded_minor, "DZD", lang)}</td>
             <td className="p-3">{p.status === "requires_payment_method" && <a className="text-brand-600" href={`/pay/${p.id}`} target="_blank">{t("c.open")}</a>}
               {can(u.role, "payments:refund") && ["succeeded", "partially_refunded"].includes(p.status) && left > 0 && (
                 <form action={refund.bind(null, p.id)} className="flex gap-1">

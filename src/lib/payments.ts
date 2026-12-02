@@ -3,6 +3,8 @@ import { ACCOUNTS, account, merchantPayable, post } from "./ledger";
 import { audit } from "./audit";
 import { emitEvent } from "./webhooks";
 import { paymentObject } from "./serialize";
+import { blindIndex } from "./crypto";
+import { digits, detectScheme, last4, validateCard, maskedLabel, type CardInput } from "./cardmeta";
 import { evaluate } from "./risk";
 import { emailTo, notifyOrg } from "./notify";
 import { fmtMoney } from "./mail-templates";
@@ -25,9 +27,15 @@ export const SANDBOX_CARDS: Record<string, { outcome: "succeeded" | "failed" | "
   "0000000000000001": { outcome: "succeeded", label: "Succès" },
   "0000000000000002": { outcome: "failed", label: "Refusé" },
   "0000000000000003": { outcome: "requires_authentication", label: "Authentification 3-D Secure" },
+  // Luhn-valid sandbox numbers for the Stripe-style checkout (public test numbers; the CIB one is synthetic and only meaningful inside this sandbox)
+  "4242424242424242": { outcome: "succeeded", label: "Visa — succès" },
+  "4000000000000002": { outcome: "failed", label: "Visa — refusée" },
+  "4000002500003155": { outcome: "requires_authentication", label: "Visa — 3-D Secure" },
+  "5555555555554444": { outcome: "succeeded", label: "Mastercard — succès" },
+  "6280000000000008": { outcome: "succeeded", label: "CIB — succès (sandbox)" },
 };
 
-export type Payment = { category?: string; link_id?: string | null; invoice_id?: string | null; id: string; org_id: string; amount_minor: string; currency: string; status: PStatus; description: string | null; customer_email: string | null; fee_bps: number; fee_minor: string; refunded_minor: string; created_at: string; provider: string };
+export type Payment = { card_brand?: string | null; card_last4?: string | null; card_exp_month?: number | null; card_exp_year?: number | null; category?: string; link_id?: string | null; invoice_id?: string | null; id: string; org_id: string; amount_minor: string; currency: string; status: PStatus; description: string | null; customer_email: string | null; fee_bps: number; fee_minor: string; refunded_minor: string; created_at: string; provider: string };
 
 export async function createPayment(orgId: string, i: { amount: number; description?: string; email?: string; idem?: string; category?: string; linkId?: string; invoiceId?: string; couponId?: string }, tx?: Tx) {
   if (!Number.isInteger(i.amount) || i.amount < 100 || i.amount > 1_000_000_000) throw new Error("Montant invalide");
@@ -68,7 +76,7 @@ async function capture(tx: Tx, p: Payment) {
   await q("insert into orders(org_id,payment_id,category,policy_version,protection_days) values($1,$2,$3,$4,$5) on conflict (payment_id) do nothing", [p.org_id, p.id, cat, pol.version, pol.days], tx);
   const mer = (await q<{ name: string }>("select name from organizations where id=$1", [p.org_id], tx))[0]?.name ?? "";
   const tok = (await q<{ access_token: string }>("select access_token from orders where payment_id=$1", [p.id], tx))[0]?.access_token;
-  if (p.customer_email) await emailTo(p.invoice_id ? { to: p.customer_email, template: "invoice_paid", data: { number: (await q<{ number: string }>("select number from invoices where id=$1", [p.invoice_id], tx))[0]?.number, merchant: mer, total: fmtMoney(p.amount_minor, "fr") }, dedupeKey: `paid:${p.id}`, orgId: p.org_id } : { to: p.customer_email, template: "payment_receipt", data: { merchant: mer, total: fmtMoney(p.amount_minor, "fr"), description: p.description ?? "" }, url: tok ? `/track/${tok}` : undefined, dedupeKey: `receipt:${p.id}`, orgId: p.org_id }, tx);
+  if (p.customer_email) await emailTo(p.invoice_id ? { to: p.customer_email, template: "invoice_paid", data: { number: (await q<{ number: string }>("select number from invoices where id=$1", [p.invoice_id], tx))[0]?.number, merchant: mer, total: fmtMoney(p.amount_minor, "fr") }, dedupeKey: `paid:${p.id}`, orgId: p.org_id } : { to: p.customer_email, template: "payment_receipt", data: { method: maskedLabel(p.card_brand, p.card_last4), merchant: mer, total: fmtMoney(p.amount_minor, "fr"), description: p.description ?? "" }, url: tok ? `/track/${tok}` : undefined, dedupeKey: `receipt:${p.id}`, orgId: p.org_id }, tx);
   if (p.link_id) await q("update payment_links set uses=uses+1, active = case when not reusable or (max_uses is not null and uses+1 >= max_uses) then false else active end where id=$1", [p.link_id], tx);
   if (p.invoice_id) {
     await q("update invoices set status='paid', paid_at=now(), payment_id=$2 where id=$1 and status='open'", [p.invoice_id, p.id], tx);
@@ -81,12 +89,22 @@ async function capture(tx: Tx, p: Payment) {
 }
 
 /** Confirm with a sandbox test number. Server-authoritative; browser redirects are never trusted. */
-export async function confirmPayment(id: string, cardNumber: string) {
-  const key = cardNumber.replace(/\s|-/g, "");
+export type CheckoutCard = CardInput & { email?: string; country?: string; postal?: string };
+/** `input` is either a bare test number (legacy API/tests) or the full checkout card. Only brand/last4/expiry/fingerprint are persisted: never the number, CVC or name. */
+export async function confirmPayment(id: string, input: string | CheckoutCard) {
+  const key = digits(typeof input === "string" ? input : input.pan);
   const card = SANDBOX_CARDS[key];
-  if (!card) throw new Error("Numéro de test sandbox inconnu");
+  const meta = typeof input === "string" ? { brand: detectScheme(key) ?? "unknown", expMonth: null as number | null, expYear: null as number | null } : { brand: validateCard(input).brand as string, expMonth: input.expMonth, expYear: input.expYear < 100 ? 2000 + input.expYear : input.expYear };
+  if (!card) throw new Error("Sandbox : utilisez un numéro de test (aucune vraie carte n’est acceptée)");
+  const extra = typeof input === "string" ? null : input;
   return withTx(async (tx) => {
     const p = await lock(tx, id);
+    if (["requires_payment_method", "failed"].includes(p.status)) {
+      const fp = blindIndex("card", key).slice(0, 32); const email = extra?.email?.trim().toLowerCase();
+      await q("update payments set card_brand=$2, card_last4=$3, card_exp_month=$4, card_exp_year=$5, card_fingerprint=$6, billing_country=coalesce($7,billing_country), billing_postal=coalesce($8,billing_postal), customer_email=coalesce(customer_email,$9) where id=$1",
+        [id, meta.brand, last4(key), meta.expMonth, meta.expYear, fp, /^[A-Za-z]{2}$/.test(extra?.country ?? "") ? extra!.country!.toUpperCase() : null, extra?.postal?.trim().slice(0, 12) || null, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null], tx);
+      Object.assign(p, { card_brand: meta.brand, card_last4: last4(key), card_exp_month: meta.expMonth, card_exp_year: meta.expYear, customer_email: p.customer_email ?? (email || null) });
+    }
     if (["requires_payment_method", "failed"].includes(p.status)) {
       await assertPayable(tx, p);
       const rd = await evaluate({ type: "payment", id: p.id, orgId: p.org_id, amount: num(p.amount_minor), email: p.customer_email }, tx);

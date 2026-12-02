@@ -144,6 +144,14 @@ create unique index if not exists team_inv_pending on team_invitations(org_id, l
 create table if not exists webauthn_credentials(id uuid primary key default gen_random_uuid(), user_id uuid not null references users(id), credential_id text unique not null, public_key text not null, counter bigint not null default 0, transports text, device_type text, backed_up boolean not null default false, name text not null, created_at timestamptz not null default now(), last_used_at timestamptz);
 create index if not exists webauthn_user on webauthn_credentials(user_id);
 create table if not exists webauthn_challenges(challenge text primary key, kind text not null check (kind in ('register','login')), user_id uuid, expires_at timestamptz not null);
+alter table payments add column if not exists card_brand text check (card_brand in ('visa','mastercard','cib','unknown'));
+alter table payments add column if not exists card_last4 text check (card_last4 ~ '^[0-9]{4}$');
+alter table payments add column if not exists card_exp_month int check (card_exp_month between 1 and 12);
+alter table payments add column if not exists card_exp_year int;
+alter table payments add column if not exists card_fingerprint text;
+alter table payments add column if not exists billing_country text check (billing_country ~ '^[A-Z]{2}$');
+alter table payments add column if not exists billing_postal text;
+create index if not exists payments_card_fp on payments(card_fingerprint) where card_fingerprint is not null;
 create or replace trigger jl_immutable before update or delete on journal_lines for each row execute function forbid_mutation();
 create or replace trigger je_immutable before update or delete on journal_entries for each row execute function forbid_mutation();
 create or replace trigger ke_immutable before update or delete on kyb_events for each row execute function forbid_mutation();

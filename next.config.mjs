@@ -6,7 +6,7 @@ const config = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   async headers() {
-    return [{ source: "/api/(.*)", headers: [{ key: "Content-Security-Policy", value: apiCsp }] }, { source: "/(.*)", headers: [
+    return [{ source: "/pay/:path*", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] }, { source: "/api/(.*)", headers: [{ key: "Content-Security-Policy", value: apiCsp }] }, { source: "/(.*)", headers: [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "SAMEORIGIN" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
