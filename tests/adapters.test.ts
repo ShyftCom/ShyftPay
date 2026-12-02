@@ -73,3 +73,38 @@ describe("OpenSanctions screening adapter", () => {
     expect(checkEnv(base).ok).toBe(false); const ok = checkEnv({ ...base, OPENSANCTIONS_API_KEY: "k" }); expect(ok.ok).toBe(true); expect(ok.warnings.join()).toMatch(/UNVERIFIED/); expect(checkEnv({ ...base, OPENSANCTIONS_API_KEY: "k", OPENSANCTIONS_URL: "http://x" }).ok).toBe(false);
   });
 });
+
+import { connectWooCommerce, handleWooWebhook, wooOrigin } from "@/lib/integrations";
+describe("WooCommerce tracking connector", () => {
+  const WS = "woo_webhook_secret_0123456789"; const SITE = "https://boutique.example.dz"; let wOrg: string, wOwner: { id: string; role: string; org_id: string }, wOrder: string;
+  const wsign = (raw: string, s = WS) => createHmac("sha256", s).update(raw).digest("base64");
+  const wh = (raw: string, o: Record<string, string> = {}) => { const m: Record<string, string> = { "x-wc-webhook-source": `${SITE}/`, "x-wc-webhook-signature": wsign(raw), "x-wc-webhook-topic": "order.updated", "x-wc-webhook-delivery-id": `d-${Math.random()}`, ...o }; return { get: (n: string) => m[n.toLowerCase()] ?? null }; };
+  const order = (o: Record<string, unknown> = {}) => JSON.stringify({ id: 7001, status: "processing", meta_data: [{ key: "shyftpay_carrier", value: "ZR Express" }, { key: "shyftpay_tracking_number", value: "ZR-778899" }], ...o });
+  beforeAll(async () => {
+    wOrg = (await q<{ id: string }>("insert into organizations(name,status) values('Woo Shop','verified') returning id"))[0].id; wOwner = { id: (await q<{ id: string }>("insert into users(email,name,password_hash,kind,role,org_id) values('own@woo.dz','O','x','merchant','owner',$1) returning id", [wOrg]))[0].id, role: "owner", org_id: wOrg };
+    await connectWooCommerce(wOwner, "https://Boutique.Example.dz/some/path/", WS);
+    const pid = await createPayment(wOrg, { amount: 150000, externalRef: "7001" }); await confirmPayment(pid, "4242424242424242"); wOrder = (await q<{ id: string }>("select id from orders where payment_id=$1", [pid]))[0].id;
+  });
+  it("normalises and validates the site origin (https only, except localhost)", () => {
+    expect(wooOrigin("https://Boutique.Example.dz/x/?a=1")).toBe(SITE); expect(wooOrigin("http://boutique.example.dz")).toBeNull(); expect(wooOrigin("http://localhost:8080/shop")).toBe("http://localhost:8080"); expect(wooOrigin("ftp://x.dz")).toBeNull(); expect(wooOrigin("https://nodot")).toBeNull(); expect(wooOrigin("garbage")).toBeNull();
+  });
+  it("answers the creation ping only when signed, and attaches tracking from the custom fields", async () => {
+    const ping = "webhook_id=12"; expect(await handleWooWebhook(ping, wh(ping))).toEqual({ status: 200, code: "pong" }); expect((await handleWooWebhook(ping, wh(ping, { "x-wc-webhook-signature": wsign(ping, "bad") }))).status).toBe(401);
+    const raw = order(); const h = wh(raw, { "x-wc-webhook-delivery-id": "dlv-1" }); expect(await handleWooWebhook(raw, h)).toEqual({ status: 200, code: "shipment_created" });
+    expect(await q("select carrier,tracking from shipments where order_id=$1", [wOrder])).toEqual([{ carrier: "ZR Express", tracking: "ZR-778899" }]); expect((await q<{ status: string }>("select status from orders where id=$1", [wOrder]))[0].status).toBe("shipped");
+    expect((await handleWooWebhook(raw, wh(raw, { "x-wc-webhook-delivery-id": "dlv-1" }))).code).toBe("duplicate"); expect((await handleWooWebhook(raw, wh(raw))).code).toBe("already_attached"); expect((await q("select 1 from shipments where order_id=$1", [wOrder])).length).toBe(1);
+  });
+  it("reads the Shipment Tracking extension as a fallback, and ignores cancelled orders, other topics and orders without tracking", async () => {
+    const pid = await createPayment(wOrg, { amount: 150000, externalRef: "7002" }); await confirmPayment(pid, "4242424242424242"); const oid = (await q<{ id: string }>("select id from orders where payment_id=$1", [pid]))[0].id;
+    const ext = JSON.stringify({ id: 7002, status: "completed", meta_data: [{ key: "_wc_shipment_tracking_items", value: [{ tracking_provider: "", custom_tracking_provider: "Yalidine", tracking_number: "YAL-555444" }] }] }); expect((await handleWooWebhook(ext, wh(ext))).code).toBe("shipment_created"); expect((await q<{ carrier: string }>("select carrier from shipments where order_id=$1", [oid]))[0].carrier).toBe("Yalidine");
+    for (const [raw, over, code] of [[order({ id: 7003, status: "cancelled" }), {}, "order_not_shippable"], [order({ id: 7003 }), { "x-wc-webhook-topic": "order.deleted" }, "ignored"], [JSON.stringify({ id: 7003, status: "processing", meta_data: [] }), {}, "no_tracking"], [order({ id: 999999 }), {}, "unmatched_order"]] as const) expect((await handleWooWebhook(raw, wh(raw, over as Record<string, string>))).code).toBe(code);
+  });
+  it("authenticates by signature AND registered site; unknown/mismatched sources are indistinguishable; no cross-org shipping; secrets encrypted", async () => {
+    const raw = order({ id: 7001 }); for (const over of [{ "x-wc-webhook-source": "https://evil.example.dz" }, { "x-wc-webhook-source": "http://boutique.example.dz" }, { "x-wc-webhook-source": "" }]) expect((await handleWooWebhook(raw, wh(raw, over))).status).toBe(401);
+    expect((await handleWooWebhook("x".repeat(300_000), wh("x"))).status).toBe(413); expect((await handleWooWebhook(raw, wh(raw, { "x-wc-webhook-delivery-id": "" }))).status).toBe(400);
+    const other = await createPayment(org2, { amount: 150000, externalRef: "7001" }); await confirmPayment(other, "4242424242424242"); const r2 = order({ id: 7001, meta_data: [{ key: "shyftpay_tracking_number", value: "CROSS-WOO-1" }] }); await handleWooWebhook(r2, wh(r2));
+    expect((await q("select 1 from shipments s join orders o on o.id=s.order_id where o.payment_id=$1", [other])).length).toBe(0);
+    const u2 = { id: (await q<{ id: string }>("select id from users where email='own@b.dz'"))[0].id, role: "owner", org_id: org2 }; await expect(connectWooCommerce(u2, SITE, "another-secret-0123456789")).rejects.toBeInstanceOf(IntegrationError); await expect(connectWooCommerce(u2, "http://x.example.dz", WS)).rejects.toBeInstanceOf(IntegrationError);
+    expect((await q<{ s: string }>("select secret_enc s from integrations where kind='woocommerce'"))[0].s).not.toContain(WS);
+  });
+});

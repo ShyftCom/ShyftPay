@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireUser, requireStepUp } from "./auth";
-import { connectShopify, disconnectIntegration, IntegrationError } from "./integrations";
+import { connectShopify, connectWooCommerce, disconnectIntegration, IntegrationError } from "./integrations";
 const go = (m: string, k = "m") => redirect(`/dashboard/integrations?${k}=${encodeURIComponent(m)}`);
 export async function connectShopifyAction(fd: FormData) {
   const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
@@ -12,4 +12,9 @@ export async function disconnectAction(fd: FormData) {
   const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
   try { await disconnectIntegration(u, String(fd.get("id") ?? "")); } catch (e) { if (e instanceof IntegrationError) go(e.message, "e"); throw e; }
   go("Connexion supprimée");
+}
+export async function connectWooAction(fd: FormData) {
+  const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
+  try { await connectWooCommerce(u, String(fd.get("site") ?? ""), String(fd.get("secret") ?? "")); } catch (e) { if (e instanceof IntegrationError) go(e.message, "e"); throw e; }
+  go("Site WooCommerce connecté");
 }
