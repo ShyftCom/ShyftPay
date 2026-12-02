@@ -13,6 +13,7 @@ export const JOBS: JobSpec[] = [
   { name: "billing", everySec: 60, leaseSec: 300, timeoutMs: 250_000, run: async () => (await import("./billing")).runBilling() },
   { name: "banking", everySec: 5, leaseSec: 120, timeoutMs: 100_000, run: async () => (await import("./transfers")).runTransferJobs() },
   { name: "prestashop", everySec: 300, firstDelaySec: 60, leaseSec: 300, timeoutMs: 250_000, run: async () => (await import("./prestashop")).syncPrestaShop() },
+  { name: "magento", everySec: 300, firstDelaySec: 90, leaseSec: 300, timeoutMs: 250_000, run: async () => (await import("./magento")).syncMagento() },
   { name: "integrity", everySec: 24 * 3600, firstDelaySec: 3600, leaseSec: 600, timeoutMs: 500_000, run: async () => (await import("./integrity")).runIntegrityJob() },
   { name: "housekeeping", everySec: 3600, firstDelaySec: 600, leaseSec: 120, timeoutMs: 100_000, run: async () => { await (await import("./ratelimit")).purgeRateLimits(); await (await import("./webauthn")).purgeChallenges(); } },
 ];

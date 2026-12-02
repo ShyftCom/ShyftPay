@@ -60,7 +60,7 @@ describe("tracking sync", () => {
     const o = await paid(org, "601"); handler = () => ({ status: 500, json: null }); await syncPrestaShop(hr(10, 5));
     expect((await q<{ active: boolean; last_error: string }>("select active,last_error from integrations where kind='prestashop' and org_id=$1", [org]))[0]).toEqual({ active: true, last_error: "http_500" });
     handler = () => ({ status: 401, json: null }); await syncPrestaShop(hr(11, 5)); expect((await q<{ active: boolean }>("select active from integrations where kind='prestashop' and org_id=$1", [org]))[0].active).toBe(false);
-    expect((await q("select 1 from email_messages where to_email='own@presta.dz' and html like '%clé API refusée%'")).length).toBe(1); expect(await shipments(o)).toEqual([]);
+    expect((await q("select 1 from email_messages where to_email='own@presta.dz' and html like '%accès refusé%'")).length).toBe(1); expect(await shipments(o)).toEqual([]);
     handler = () => ({ status: 200, json: root }); await connectPrestaShop(owner, BASE, KEY); expect((await q<{ active: boolean; last_error: string | null }>("select active,last_error from integrations where kind='prestashop' and org_id=$1", [org]))[0]).toEqual({ active: true, last_error: null });
   });
   it("stops polling orders older than 14 days", async () => {

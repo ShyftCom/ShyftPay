@@ -225,3 +225,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## PrestaShop connector (done; UNVERIFIED live)
 - Pull-based (`src/lib/prestashop.ts`, job `job_prestashop`, `safeGetJson` in webhooks.ts, `integrations.kind` + `last_error` columns, form on /dashboard/integrations). Tests: `tests/prestashop.test.ts` (injected fetch; URL normalisation, key verification errors, hijack protection, lenient parsing, hourly poll dedupe, org isolation, numeric-ref-only URLs, auth-failure disable + notice, 14-day horizon, SSRF client refusals).
+
+## Magento connector (done; UNVERIFIED live)
+- `src/lib/magento.ts` + shared `src/lib/pull-sync.ts` (PrestaShop re-based on it; `__setPrestaFetch` kept as alias), job `job_magento`, form on /dashboard/integrations, `integrations.kind` allows 'magento'. Tests: `tests/magento.test.ts`.
