@@ -32,7 +32,7 @@ describe("spans", () => {
     await confirmPayment(id, { pan: "4242 4242 4242 4242", expMonth: 12, expYear: 2034, cvc: "737", scheme: "visa", name: "Amine Benali", email: "buyer@trace.dz" });
     const names = dump().map((s) => s.name); expect(names).toContain("payment.settle"); expect(names).toContain("db.transaction"); expect(names.some((n) => /^db\.insert/.test(n))).toBe(true);
     const settle = dump().find((s) => s.name === "payment.settle")!; expect(settle.attributes["payment.status"]).toBe("succeeded"); expect(settle.attributes["payment.brand"]).toBe("visa");
-    const all = JSON.stringify(dump().map((s) => ({ n: s.name, a: s.attributes, e: s.events, l: s.links })));
+    const all = JSON.stringify(dump().map((s) => ({ n: s.name, a: s.attributes, e: s.events, l: s.links }))).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>"); // random ids may contain digit runs like "737" by chance
     for (const bad of ["4242", "737", "Amine", "Benali", "buyer@trace.dz", "Casque", "SELECT", "insert into", "$1"]) expect(all, bad).not.toContain(bad);
     const dbSpan = dump().find((s) => s.name.startsWith("db.insert payments"))!; expect(dbSpan.attributes["db.system.name"]).toBe("postgresql"); expect(dbSpan.attributes["db.collection.name"]).toBe("payments");
     const inner = dump().find((x) => x.name === "db.update payments")!; expect(inner.parentSpanContext?.spanId).toBeTruthy(); // nested under the transaction/settle spans
