@@ -51,6 +51,30 @@ export async function validateWebhookUrl(raw: string): Promise<string> {
   return u.toString();
 }
 
+const pinnedLookup = (() => ((hostname: string, opts: dns.LookupOptions, cb: (...a: unknown[]) => void) => {
+  dns.lookup(hostname, { all: true, family: opts.family }, (err, addrs) => {
+    if (err) return cb(err);
+    if (!addrs.length || addrs.some((a) => blocked(a.address))) return cb(new Error("blocked destination address"));
+    return opts.all ? cb(null, addrs) : cb(null, addrs[0].address, addrs[0].family);
+  });
+}) as unknown as net.LookupFunction)();
+/** GET returning parsed JSON with the same SSRF policy (DNS-pinned, no private addresses, no redirects, https only unless loopback is allowed), a hard size cap and a timeout. Used by pull-style connectors. */
+export function safeGetJson(url: string, headers: Record<string, string>, timeoutMs = 8000, maxBytes = 512 * 1024): Promise<{ status: number; json: unknown }> {
+  return new Promise((resolve, reject) => {
+    let u: URL; try { u = new URL(url); } catch { return reject(new Error("URL invalide")); }
+    const local = u.hostname === "localhost" || isLoopback(u.hostname.replace(/^\[|\]$/g, ""));
+    if (u.username || u.password || (u.protocol !== "https:" && !(u.protocol === "http:" && local && loopbackAllowed()))) return reject(new Error("HTTPS requis"));
+    const lit = u.hostname.replace(/^\[|\]$/g, ""); if (net.isIP(lit) && blocked(lit)) return reject(new Error("blocked destination address"));
+    const req = (u.protocol === "https:" ? https : http).request(u, { method: "GET", lookup: pinnedLookup, timeout: timeoutMs, headers: { ...headers, accept: "application/json", "user-agent": "ShyftPay-Sync/1.0" } }, (res) => {
+      const chunks: Buffer[] = []; let n = 0;
+      res.on("data", (c: Buffer) => { n += c.length; if (n > maxBytes) { req.destroy(new Error("response too large")); return; } chunks.push(c); });
+      res.on("end", () => { let json: unknown = null; try { json = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* not JSON */ } resolve({ status: res.statusCode ?? 0, json }); });
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout"))); req.on("error", reject); req.end();
+  });
+}
+
 /** POST with DNS-pinned validation (defeats rebinding): the connection only uses an address that passed the policy. No redirects. */
 export function safeSend(url: string, body: string, headers: Record<string, string>, timeoutMs = 8000): Promise<{ status: number }> {
   return new Promise((resolve, reject) => {

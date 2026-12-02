@@ -34,7 +34,7 @@ export async function connectWooCommerce(a: Actor, siteUrl: string, secret: stri
   const origin = wooOrigin(siteUrl); if (!origin) throw new IntegrationError("URL du site invalide (https requis, exemple : https://boutique.example.dz)");
   return connectStore("woocommerce", a, origin, secret);
 }
-export const listIntegrations = (orgId: string) => q<{ id: string; kind: string; external_id: string; active: boolean; created_at: string; last_event_at: string | null }>("select id,kind,external_id,active,created_at,last_event_at from integrations where org_id=$1 order by created_at", [orgId]);
+export const listIntegrations = (orgId: string) => q<{ id: string; kind: string; external_id: string; active: boolean; created_at: string; last_event_at: string | null; last_error: string | null }>("select id,kind,external_id,active,created_at,last_event_at,last_error from integrations where org_id=$1 order by created_at", [orgId]);
 export async function disconnectIntegration(a: Actor, id: string) {
   if (!a.org_id || !can(a.role, "developers:manage")) throw new IntegrationError("Action non autorisée");
   const r = await q("update integrations set active=false where id=$1 and org_id=$2 and active returning id", [id, a.org_id]); if (!r.length) throw new IntegrationError("Connexion introuvable");
@@ -65,9 +65,9 @@ export async function handleShopifyWebhook(raw: string, h: { get(n: string): str
   const r = await attachShipment(ig, ref, b.tracking_company, tracking); return done(r.outcome, r.code);
 }
 
-type Ig = { id: string; org_id: string; created_by: string | null };
+export type Ig = { id: string; org_id: string; created_by: string | null };
 /** Shared by all store connectors: finds the paid ShyftPay order by external_ref (scoped to the connected business) and attaches the tracking number once. */
-async function attachShipment(ig: Ig, ref: string, company: unknown, tracking: string): Promise<{ outcome: string; code: string }> {
+export async function attachShipment(ig: Ig, ref: string, company: unknown, tracking: string): Promise<{ outcome: string; code: string }> {
   const o = (await q<{ id: string }>("select o.id from orders o join payments p on p.id=o.payment_id where p.org_id=$1 and p.external_ref=$2 and p.status in ('succeeded','partially_refunded') order by p.created_at desc limit 1", [ig.org_id, ref]))[0];
   if (!o) return { outcome: "unmatched", code: "unmatched_order" }; // a merchant-side mapping issue, not a delivery failure: still 2xx so the shop does not retry forever
   if ((await q("select 1 from shipments where order_id=$1 and tracking=$2", [o.id, tracking])).length) return { outcome: "duplicate_shipment", code: "already_attached" };

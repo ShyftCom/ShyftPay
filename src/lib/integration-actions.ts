@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireUser, requireStepUp } from "./auth";
 import { connectShopify, connectWooCommerce, disconnectIntegration, IntegrationError } from "./integrations";
+import { connectPrestaShop } from "./prestashop";
 const go = (m: string, k = "m") => redirect(`/dashboard/integrations?${k}=${encodeURIComponent(m)}`);
 export async function connectShopifyAction(fd: FormData) {
   const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
@@ -17,4 +18,9 @@ export async function connectWooAction(fd: FormData) {
   const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
   try { await connectWooCommerce(u, String(fd.get("site") ?? ""), String(fd.get("secret") ?? "")); } catch (e) { if (e instanceof IntegrationError) go(e.message, "e"); throw e; }
   go("Site WooCommerce connecté");
+}
+export async function connectPrestaAction(fd: FormData) {
+  const u = await requireUser("merchant", "developers:manage"); await requireStepUp(u);
+  try { await connectPrestaShop(u, String(fd.get("site") ?? ""), String(fd.get("key") ?? "")); } catch (e) { if (e instanceof IntegrationError) go(e.message, "e"); throw e; }
+  go("Boutique PrestaShop connectée");
 }

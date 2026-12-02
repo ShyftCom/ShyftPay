@@ -222,3 +222,6 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## WooCommerce connector (done; UNVERIFIED live)
 - `handleWooWebhook` in `src/lib/integrations.ts` (+ route `/api/integrations/woocommerce/webhook`, merchant form on `/dashboard/integrations`), shared `attachShipment`/`connectStore` with Shopify; `integrations.kind` now allows 'woocommerce'. Contract: custom fields `shyftpay_carrier`/`shyftpay_tracking_number` (or Shipment Tracking extension fallback), order id = payment `external_ref`. Tests in `tests/adapters.test.ts` (signature, ping, dedupe, source binding, org isolation, fallbacks).
+
+## PrestaShop connector (done; UNVERIFIED live)
+- Pull-based (`src/lib/prestashop.ts`, job `job_prestashop`, `safeGetJson` in webhooks.ts, `integrations.kind` + `last_error` columns, form on /dashboard/integrations). Tests: `tests/prestashop.test.ts` (injected fetch; URL normalisation, key verification errors, hijack protection, lenient parsing, hourly poll dedupe, org isolation, numeric-ref-only URLs, auth-failure disable + notice, 14-day horizon, SSRF client refusals).

@@ -163,7 +163,9 @@ alter table payments add column if not exists external_ref text check (external_
 create index if not exists payments_ext_ref on payments(org_id, external_ref) where external_ref is not null;
 create table if not exists integrations(id uuid primary key default gen_random_uuid(), org_id uuid not null references organizations(id), kind text not null check (kind in ('shopify')), external_id text not null, secret_enc text not null, active boolean not null default true, created_by uuid references users(id), created_at timestamptz not null default now(), last_event_at timestamptz, unique (kind, external_id));
 alter table integrations drop constraint if exists integrations_kind_check;
-alter table integrations add constraint integrations_kind_check check (kind in ('shopify','woocommerce'));
+alter table integrations add constraint integrations_kind_check check (kind in ('shopify','woocommerce','prestashop'));
+alter table integrations add column if not exists last_error text;
+alter table integrations add column if not exists last_error_at timestamptz;
 create table if not exists integration_events(id bigserial primary key, integration_id uuid not null references integrations(id), event_id text not null, topic text not null, outcome text not null, created_at timestamptz not null default now(), unique (integration_id, event_id));
 create table if not exists ownership_transfers(id uuid primary key default gen_random_uuid(), org_id uuid not null references organizations(id), from_user uuid not null references users(id), to_user uuid not null references users(id), status text not null default 'pending' check (status in ('pending','accepted','completed','cancelled','declined','expired')), reason text, created_at timestamptz not null default now(), expires_at timestamptz not null, accepted_at timestamptz, effective_at timestamptz, completed_at timestamptz, closed_at timestamptz);
 create unique index if not exists ownership_one_active on ownership_transfers(org_id) where status in ('pending','accepted');
