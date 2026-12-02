@@ -1,3 +1,4 @@
+import { traced, annotate } from "./telemetry";
 import { q, withTx, num, type Tx } from "./db";
 import { ACCOUNTS, account, merchantPayable, post } from "./ledger";
 import { audit } from "./audit";
@@ -108,8 +109,8 @@ export async function confirmSaved(id: string, userId: string, methodId: string)
   const r = await settle(id, { outcome: m.sandbox_outcome, brand: m.brand, last4: m.last4, expMonth: m.exp_month, expYear: m.exp_year, fp: m.fingerprint, userId, });
   await audit({ actorId: userId, action: "payment_method.used", resource: "payment_method", resourceId: m.id, meta: { payment: id } }); return r;
 }
-async function settle(id: string, r: Resolved) {
-  return withTx(async (tx) => {
+async function _settle(id: string, r: Resolved) {
+  const status = await withTx(async (tx) => {
     const p = await lock(tx, id);
     if (["requires_payment_method", "failed"].includes(p.status)) {
       const email = r.email?.trim().toLowerCase();
@@ -135,6 +136,8 @@ async function settle(id: string, r: Resolved) {
     await audit({ action: `payment.${r.outcome}`, resource: "payment", resourceId: id }, tx);
     return p.status;
   });
+  annotate({ "payment.id": id, "payment.status": status, "payment.brand": r.brand }); // on the payment.settle span (outside the transaction span)
+  return status;
 }
 export async function completeAuth(id: string, approve: boolean) {
   return withTx(async (tx) => {
@@ -147,7 +150,7 @@ export async function completeAuth(id: string, approve: boolean) {
   });
 }
 
-export async function refundPayment(actor: { id: string; role: string; org_id: string | null }, paymentId: string, amount: number, reason: string, idem: string) {
+async function _refundPayment(actor: { id: string; role: string; org_id: string | null }, paymentId: string, amount: number, reason: string, idem: string) {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Montant invalide");
   return withTx(async (tx) => {
     const p = await lock(tx, paymentId);
@@ -172,3 +175,5 @@ export async function refundPayment(actor: { id: string; role: string; org_id: s
     return p.status;
   });
 }
+const settle = traced("payment.settle", _settle);
+export const refundPayment = traced("payment.refund", _refundPayment);

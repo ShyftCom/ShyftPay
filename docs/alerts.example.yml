@@ -1,0 +1,31 @@
+# Example Prometheus alert rules for the gauges exposed by GET /api/metrics (enable with METRICS_TOKEN).
+# Adapt thresholds and routing to your on-call setup. Pair with OTLP traces (OTEL_EXPORTER_OTLP_ENDPOINT) for diagnosis.
+groups:
+  - name: shyftpay-integrity
+    rules:
+      - alert: ShyftPayAuditChainBroken
+        expr: shyftpay_audit_chain_ok == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Audit hash chain verification failed — treat as a security incident (see docs/RUNBOOK.md)" }
+      - alert: ShyftPayLedgerUnbalanced
+        expr: shyftpay_ledger_balanced == 0 or shyftpay_ledger_unbalanced_entries > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Ledger debits != credits — freeze settlements and investigate" }
+  - name: shyftpay-queues
+    rules:
+      - alert: ShyftPayEmailQueueLag
+        expr: shyftpay_email_queue_lag_seconds > 600
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Emails waiting > 10 min (provider outage or worker down)" }
+      - alert: ShyftPayWebhookDeadLetters
+        expr: increase(shyftpay_webhook_dead[1h]) > 5
+        labels: { severity: warning }
+        annotations: { summary: "Webhook deliveries are being dead-lettered" }
+      - alert: ShyftPayWebhookBacklog
+        expr: shyftpay_webhook_pending > 500
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Large webhook delivery backlog" }

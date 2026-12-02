@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { SCHEMA } from "./schema";
+import { withSpan, sqlInfo } from "./telemetry";
 
 export type Tx = { query<T = any>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Driver = Tx & { transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>; exec(sql: string): Promise<unknown>; close(): Promise<void>; kind: "pglite" | "postgres" };
@@ -38,7 +39,7 @@ async function init() {
 export function pg(): Promise<Driver> {
   return g.__inst ? Promise.resolve(g.__inst) : (g.__pg ??= init().catch((e) => { const d = g.__inst; g.__pg = undefined; g.__inst = undefined; void d?.close().catch(() => undefined); throw e; }));
 }
-export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = [], tx?: Tx): Promise<T[]> { const c = tx ?? (await pg()); return (await c.query<T>(sql, params)).rows; }
-export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { return (await pg()).transaction(fn); }
+export async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = [], tx?: Tx): Promise<T[]> { const c = tx ?? (await pg()); const i = sqlInfo(sql); return withSpan(`db.${i.op}${i.table ? " " + i.table : ""}`, { "db.system.name": "postgresql", "db.operation.name": i.op, "db.collection.name": i.table }, async () => (await c.query<T>(sql, params)).rows); }
+export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> { const d = await pg(); return withSpan("db.transaction", { "db.system.name": "postgresql" }, () => d.transaction(fn)); }
 export async function closeDb() { const d = g.__inst; g.__inst = undefined; g.__pg = undefined; if (d) await d.close(); }
 export const num = (v: unknown) => Number(v ?? 0);

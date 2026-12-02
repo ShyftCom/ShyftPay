@@ -1,3 +1,4 @@
+import { tracedLoop, bg } from "./telemetry";
 import dns from "node:dns";
 import { timingSafeEqual } from "node:crypto";
 import { q, num, type Tx } from "./db";
@@ -54,7 +55,7 @@ async function stillAllowed(m: { kind: Kind; to_email: string; org_id: string | 
   return true;
 }
 /** Leases due messages (lease also recovers crashed workers), re-checks suppression/consent at send time, sends, retries with backoff. */
-export async function processQueue(limit = 20) {
+async function _processQueue(limit = 20) {
   const prov = getMailProvider(); const res = { sent: 0, retried: 0, failed: 0, suppressed: 0, skipped: 0 };
   const rows = await q<{ id: string; kind: Kind; to_email: string; to_name: string | null; subject: string; html: string; body_text: string; org_id: string | null; campaign_id: string | null; reply_to: string | null; headers: Record<string, string>; attempts: number }>(
     "update email_messages set status='sending', next_attempt_at=now()+interval '2 minutes' where id in (select id from email_messages where status in ('queued','sending') and next_attempt_at<=now() order by next_attempt_at limit $1 for update skip locked) returning id,kind,to_email,to_name,subject,html,body_text,org_id,campaign_id,reply_to,headers,attempts", [limit]);
@@ -77,7 +78,7 @@ const g = globalThis as unknown as { __mailTimer?: NodeJS.Timeout };
 export function startMailLoop() {
   if (g.__mailTimer || process.env.PG_PATH) return;
   let busy = false;
-  g.__mailTimer = setInterval(async () => { if (busy) return; busy = true; try { await processQueue(); const { runNotificationJobs } = await import("./notify"); await runNotificationJobs(); const { runSupportJobs } = await import("./support"); await runSupportJobs(); const { runSchedules } = await import("./reports"); await runSchedules(); } catch { /* next tick */ } finally { busy = false; } }, 3000);
+  g.__mailTimer = setInterval(bg(async () => { if (busy) return; busy = true; try { await processQueue(); const { runNotificationJobs } = await import("./notify"); await runNotificationJobs(); const { runSupportJobs } = await import("./support"); await runSupportJobs(); const { runSchedules } = await import("./reports"); await runSchedules(); } catch { /* next tick */ } finally { busy = false; } }), 3000);
   g.__mailTimer.unref?.();
 }
 export async function retryMessage(actorId: string, id: string) {
@@ -129,3 +130,4 @@ export async function checkDomain(domain: string, dkimSelector?: string, spfIncl
   return { domain, spf: hasSpf(spf), spfIncludesProvider: spfInclude ? spfIncludes(spf, spfInclude) : null, dkim: dkim ? dkim.length > 0 : null, dmarc: dmarcPolicy(dmarc) };
 }
 export const queueStats = async () => (await q<{ status: string; n: string }>("select status,count(*) n from email_messages group by status")).reduce((a, r) => ({ ...a, [r.status]: num(r.n) }), {} as Record<string, number>);
+export const processQueue = tracedLoop("job.mail_queue", _processQueue);

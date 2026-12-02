@@ -1,3 +1,4 @@
+import { tracedLoop, bg } from "./telemetry";
 import { randomUUID } from "node:crypto";
 import { q, withTx, num, type Tx } from "./db";
 import { audit } from "./audit";
@@ -140,7 +141,7 @@ export async function cancelSubscription(orgId: string, a: Actor, id: string, at
 
 export const REMINDER_OFFSET_DAYS = [-3, 0, 3, 7]; // relative to due date
 /** Idempotent billing pass: next-period invoices, past-due flags, cancellations, reminder records. Safe to run repeatedly. */
-export async function runBilling(now = new Date()) {
+async function _runBilling(now = new Date()) {
   const out = { invoices: 0, canceled: 0, pastDue: 0, reminders: 0 };
   const actor = { id: "00000000-0000-0000-0000-000000000000", role: "system" };
   const subs = await q<{ id: string; org_id: string; price_id: string; customer_name: string; customer_email: string; status: string; current_period_end: string; cancel_at_period_end: boolean }>(
@@ -174,7 +175,7 @@ export async function runBilling(now = new Date()) {
 const g = globalThis as unknown as { __billTimer?: NodeJS.Timeout };
 export function startBillingLoop() {
   if (g.__billTimer || process.env.PG_PATH) return;
-  g.__billTimer = setInterval(() => { runBilling().catch(() => undefined); }, 60_000); g.__billTimer.unref?.();
+  g.__billTimer = setInterval(bg(() => { runBilling().catch(() => undefined); }), 60_000); g.__billTimer.unref?.();
 }
 
 // ---------- PDF ----------
@@ -202,3 +203,4 @@ export async function invoicePdf(invoiceId: string, lang: "fr" | "en" = "fr") {
   p.push({ x: 50, y: 40, text: T.note, size: 8 }); pages.push(p);
   return buildPdf(pages);
 }
+export const runBilling = tracedLoop("job.billing", _runBilling);

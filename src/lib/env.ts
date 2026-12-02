@@ -17,6 +17,9 @@ export function checkEnv(env: Record<string, string | undefined> = process.env) 
     if (env.S3_BUCKET) { need(!env.S3_ENDPOINT || /^https:\/\//.test(env.S3_ENDPOINT), "S3_ENDPOINT must be https"); need(!env.S3_SSE || ["AES256", "aws:kms"].includes(env.S3_SSE), "S3_SSE must be AES256 or aws:kms"); }
     else if (!env.UPLOAD_DIR) warnings.push("UPLOAD_DIR not set: documents are stored in .data/uploads (use a persistent encrypted volume or object storage)");
     if (env.DATABASE_URL && !/sslmode=(require|verify)/.test(env.DATABASE_URL) && !env.PGSSLMODE && !/@(localhost|127\.0\.0\.1|postgres|db)[:/]/.test(env.DATABASE_URL)) warnings.push("Database connection does not enforce TLS (add sslmode=require)");
+    const ote = env.OTEL_EXPORTER_OTLP_ENDPOINT || env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+    if (ote) { let u: URL | null = null; try { u = new URL(ote); } catch { /* handled below */ } need(!!u && /^https?:$/.test(u.protocol), "OTEL_EXPORTER_OTLP_ENDPOINT must be an http(s) URL"); if (u && u.protocol === "http:" && !/^(localhost|127\.0\.0\.1|[a-z0-9-]+)$/i.test(u.hostname)) warnings.push("OTLP endpoint is plain http over a public hostname: use https or a private collector address"); }
+    if (env.OTEL_TRACES_SAMPLER_ARG !== undefined) need(Number.isFinite(Number(env.OTEL_TRACES_SAMPLER_ARG)) && Number(env.OTEL_TRACES_SAMPLER_ARG) >= 0 && Number(env.OTEL_TRACES_SAMPLER_ARG) <= 1, "OTEL_TRACES_SAMPLER_ARG must be between 0 and 1");
   } else if (env.DATABASE_URL && !env.APP_ENC_KEY) warnings.push("APP_ENC_KEY not set: a development key file will be used");
   return { ok: errors.length === 0, errors, warnings, production: prod };
 }

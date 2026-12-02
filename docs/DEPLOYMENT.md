@@ -31,3 +31,9 @@ Structured JSON logs with redaction (`src/lib/log.ts`). Health endpoints for orc
 
 ## Antivirus (ClamAV)
 Set `CLAMAV_HOST` (and `CLAMAV_PORT`, default 3310). The compose file includes a `clamav` service (first start downloads signatures, a few minutes). Uploads (KYB documents, ticket attachments) are scanned after the built-in heuristics; a detected file is quarantined, and an unreachable scanner rejects the upload with a retry message rather than accepting an unscanned file. Without `CLAMAV_HOST` only the heuristic runs (a production warning is logged).
+
+## Tracing (OpenTelemetry)
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `https://otel.example.com` or your collector `http://otel-collector:4318`) to export traces over OTLP/HTTP; unset = tracing is a no-op. Standard variables apply: `OTEL_EXPORTER_OTLP_HEADERS` (auth, e.g. `Authorization=Bearer …`), `OTEL_SERVICE_NAME` (default `shyftpay`), `OTEL_TRACES_SAMPLER_ARG` (0–1; default **0.1** in production, 1 in dev). `OTEL_TRACE_BACKGROUND=1` also traces the polling loops (webhook dispatcher, mail queue, billing, banking), which are untraced by default because idle ticks would drown real traces.
+- Spans: Next.js request/render spans, every SQL statement (`db.select payments`, operation + table only), transactions, `payment.settle`, `payment.refund`, `job.integrity`; logs carry `trace_id`/`span_id` for correlation.
+- Privacy by construction (`src/lib/telemetry.ts`, tested): SQL parameters and text never leave the process; attribute keys that could hold personal or card data are dropped; values are scrubbed; error **messages are never recorded** (database errors can quote row data), only the error class.
+- Alert rules for the Prometheus gauges: `docs/alerts.example.yml`.

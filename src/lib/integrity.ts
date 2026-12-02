@@ -1,3 +1,4 @@
+import { traced } from "./telemetry";
 import { q, num } from "./db";
 import { verifyAuditChain, audit } from "./audit";
 import { notifyStaff } from "./notify";
@@ -12,7 +13,7 @@ export async function integrityReport() {
   const hooksDead = num((await q<{ n: string }>("select count(*) n from webhook_deliveries where status='dead'"))[0].n);
   return { auditChainOk: chain.ok, auditChecked: chain.checked, ledgerBalanced: lines.d === lines.c, unbalancedEntries: unbalanced, mailQueued, mailLagSeconds: mailLagS, webhooksPending: hooksPending, webhooksDead: hooksDead, problems: [!chain.ok && "audit chain broken", (lines.d !== lines.c || unbalanced > 0) && "ledger unbalanced"].filter(Boolean) as string[] };
 }
-export async function runIntegrityJob(now = new Date()) {
+async function _runIntegrityJob(now = new Date()) {
   const r = await integrityReport();
   if (r.problems.length) {
     await audit({ action: "integrity.failed", resource: "system", meta: { problems: r.problems } });
@@ -24,3 +25,4 @@ export function startIntegrityLoop() {
   const g = globalThis as unknown as { __intTimer?: NodeJS.Timeout }; if (g.__intTimer) return;
   g.__intTimer = setInterval(() => { runIntegrityJob().catch(() => undefined); }, 24 * 3_600_000); g.__intTimer.unref?.();
 }
+export const runIntegrityJob = traced("job.integrity", _runIntegrityJob);

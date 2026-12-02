@@ -196,3 +196,8 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 ## Verification link + password change (done)
 - `/verify/[token]` now links to the visitor's own home (`homeFor(kind)`: customer `/account`, merchant `/dashboard`, staff `/admin`, signed-out `/login`). Security page uses the customer nav for customers.
 - Self-service password change on `/security` (all account kinds): current password required, 10+ chars, must differ, not the email, 5 tries/15 min, step-up for 2FA users, other sessions signed out (current kept), notice email, audited (`auth.password_changed` / `auth.password_change_failed`). Tests: `tests/password.test.ts`.
+
+## OpenTelemetry traces (done)
+- `src/lib/telemetry.ts` (API wrapper: `withSpan`, `traced`, `tracedLoop`, `bg`, `annotate`, `safeAttrs`, `sqlInfo`), `src/lib/otel-init.ts` (NodeTracerProvider + OTLP/HTTP exporter, ParentBased ratio sampler, flush on SIGTERM; started from `instrumentation-node.ts`). Enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+- Instrumented: every `q()` (op + table only), `withTx`, `payment.settle`, `payment.refund`, `job.integrity`; polling loops suppressed unless `OTEL_TRACE_BACKGROUND=1`; logs gain `trace_id`/`span_id`. Env checks for endpoint/sampler. Deps pinned to a mutually compatible, audit-clean set (api 1.9.1, sdk 2.12.1, exporter 0.220.0, core 2.9.0).
+- Verified: unit tests with an in-memory exporter (no PAN/email/name/SQL in spans; error messages never recorded), real OTLP export to a local fake collector (service name, Next + db spans, no idle noise), production build + smoke 13/13. Tests: `tests/telemetry.test.ts`. Example alert rules: `docs/alerts.example.yml`.

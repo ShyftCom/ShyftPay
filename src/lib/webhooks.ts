@@ -1,3 +1,4 @@
+import { tracedLoop, bg } from "./telemetry";
 import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
@@ -130,7 +131,7 @@ export async function attempt(deliveryId: string) {
   await q("update webhook_deliveries set attempts=$2,response_code=$3,error=$4,last_attempt_at=now(),next_attempt_at=now()+make_interval(secs=>$5) where id=$1", [d.id, n, code, err, BACKOFF_SECONDS[n - 1]]);
   return "retry" as const;
 }
-export async function dispatchDue(limit = 10) {
+async function _dispatchDue(limit = 10) {
   // lease rows for 60s so a slow/crashed worker doesn't double-send immediately
   const rows = await q<{ id: string }>("update webhook_deliveries set next_attempt_at=now()+interval '60 seconds' where id in (select id from webhook_deliveries where status='pending' and next_attempt_at<=now() order by next_attempt_at limit $1 for update skip locked) returning id", [limit]);
   for (const r of rows) await attempt(r.id).catch(() => undefined);
@@ -140,10 +141,11 @@ const g = globalThis as unknown as { __whTimer?: NodeJS.Timeout };
 export function startDispatcher() {
   if (g.__whTimer || process.env.PG_PATH) return;
   let busy = false;
-  g.__whTimer = setInterval(async () => { if (busy) return; busy = true; try { await dispatchDue(); } catch { /* next tick */ } finally { busy = false; } }, 2000);
+  g.__whTimer = setInterval(bg(async () => { if (busy) return; busy = true; try { await dispatchDue(); } catch { /* next tick */ } finally { busy = false; } }), 2000);
   g.__whTimer.unref?.();
 }
 export async function retryDelivery(orgId: string, id: string) {
   const r = await q("update webhook_deliveries set status='pending',attempts=0,next_attempt_at=now(),error=null where id=$1 and endpoint_id in (select id from webhook_endpoints where org_id=$2) and status<>'succeeded' returning id", [id, orgId]);
   if (!r.length) throw new Error("Livraison introuvable");
 }
+export const dispatchDue = tracedLoop("job.webhook_dispatch", _dispatchDue);
