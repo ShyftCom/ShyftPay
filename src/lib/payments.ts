@@ -5,6 +5,8 @@ import { audit } from "./audit";
 import { emitEvent } from "./webhooks";
 import { paymentObject } from "./serialize";
 import { blindIndex } from "./crypto";
+import { startWorkflow } from "./workflow";
+import { PAYMENT_EXPIRY_HOURS } from "./workflow-defs";
 import { digits, detectScheme, last4, validateCard, maskedLabel, type CardInput } from "./cardmeta";
 import { evaluate } from "./risk";
 import { emailTo, notifyOrg } from "./notify";
@@ -45,7 +47,15 @@ export async function createPayment(orgId: string, i: { amount: number; descript
     `insert into payments(org_id,amount_minor,status,description,customer_email,fee_bps,fee_minor,idem_key,category,link_id,invoice_id,coupon_id) values($1,$2,'requires_payment_method',$3,$4,$5,$6,$7,$8,$9,$10,$11)
      on conflict (org_id, idem_key) do update set idem_key=excluded.idem_key returning id`,
     [orgId, i.amount, i.description ?? null, i.email ?? null, FEE_BPS, fee, i.idem ?? null, ((i.category && ['physical','electronics','digital','service'].includes(i.category)) ? i.category : 'physical'), i.linkId ?? null, i.invoiceId ?? null, i.couponId ?? null], tx);
+  if (!i.invoiceId) { const h = PAYMENT_EXPIRY_HOURS(); if (h > 0) await startWorkflow("payment_expiry", r[0].id, {}, { runAt: new Date(Date.now() + h * 3_600_000), orgId, tx, firstStep: "expire" }); } // durable timer: unpaid payments expire (invoice payments follow the invoice's own due date)
   return r[0].id;
+}
+/** Workflow step: marks an unpaid payment as expired (idempotent; a payment that was paid/cancelled/attempted meanwhile is left alone). */
+export async function expirePayment(id: string) {
+  return withTx(async (tx) => {
+    const p = await lock(tx, id); if (p.status !== "requires_payment_method") return false;
+    await setStatus(tx, p, "expired"); await audit({ action: "payment.expired", resource: "payment", resourceId: id }, tx); return true;
+  });
 }
 
 async function lock(tx: Tx, id: string): Promise<Payment> {
@@ -112,6 +122,7 @@ export async function confirmSaved(id: string, userId: string, methodId: string)
 async function _settle(id: string, r: Resolved) {
   const status = await withTx(async (tx) => {
     const p = await lock(tx, id);
+    if (p.status === "expired") throw new Error("Ce paiement a expiré");
     if (["requires_payment_method", "failed"].includes(p.status)) {
       const email = r.email?.trim().toLowerCase();
       await q("update payments set card_brand=$2, card_last4=$3, card_exp_month=$4, card_exp_year=$5, card_fingerprint=$6, billing_country=coalesce($7,billing_country), billing_postal=coalesce($8,billing_postal), customer_email=coalesce(customer_email,$9), customer_user_id=coalesce($10::uuid,customer_user_id) where id=$1",

@@ -39,6 +39,7 @@ export default async function Checkout({ params, searchParams }: { params: Promi
         {open && <><h1 className="text-lg font-semibold">{x(l("Payer par carte", "Pay by card", "الدفع بالبطاقة"))}</h1>
           {p.status === "failed" && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{t("ck.declined")}</p>}
           <CardForm action={pay.bind(null, id)} l={labels} amount={amount} error={err} email={cust?.email ?? p.customer_email ?? undefined} countries={COUNTRIES} saved={saved} mode={mode} /></>}
+        {p.status === "expired" && <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">{x(l("Ce paiement a expiré. Demandez un nouveau lien au marchand.", "This payment has expired. Ask the merchant for a new link.", "انتهت صلاحية هذه الدفعة. اطلب رابطًا جديدًا من التاجر."))}</p>}
         {p.status === "requires_authentication" && (
           <div className="card space-y-3"><p className="text-sm">{t("ck.3ds")}</p>
             <div className="flex gap-2"><form action={authDecision.bind(null, id, true)}><button className="btn">{t("ck.approve")}</button></form><form action={authDecision.bind(null, id, false)}><button className="btn-ghost">{t("ck.deny")}</button></form></div></div>)}

@@ -1,3 +1,5 @@
+import { startWorkflow } from "./workflow";
+import { DISPUTE_RESPONSE_HOURS } from "./workflow-defs";
 import { q, withTx, num, type Tx } from "./db";
 import { ACCOUNTS, account, merchantPayable, post } from "./ledger";
 import { audit } from "./audit";
@@ -71,6 +73,7 @@ export async function openDispute(token: string, category: string, description: 
     const d = await q<{ id: string }>("insert into disputes(order_id,category,description) values($1,$2,$3) on conflict do nothing returning id", [o.id, category, description.trim()], tx);
     if (!d[0]) throw new Error("Un litige est déjà ouvert pour cette commande");
     await q("insert into dispute_messages(dispute_id,author,body) values($1,'customer',$2)", [d[0].id, description.trim()], tx);
+    await startWorkflow("dispute_deadline", d[0].id, {}, { runAt: new Date(Date.now() + DISPUTE_RESPONSE_HOURS() * 3_600_000), orgId: o.org_id, tx, firstStep: "remind" });
     await emitEvent(o.org_id, "dispute.opened", { id: d[0].id, order_id: o.id, payment_id: o.payment_id, category }, tx);
     const tot = (await q<{ a: string }>("select amount_minor a from payments where id=$1", [o.payment_id], tx))[0].a;
     await notifyOrg(o.org_id, { category: "orders", template: "dispute_opened", data: { category, total: fmtMoney(tot, "fr") }, url: `/dashboard/orders/${o.id}`, dedupeKey: `dispute:${d[0].id}`, inApp: { title: "Nouveau litige", body: category } }, tx);

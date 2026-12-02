@@ -11,7 +11,8 @@ export async function integrityReport() {
   const mailLagS = num((await q<{ s: string }>("select coalesce(extract(epoch from now()-min(next_attempt_at)),0)::int s from email_messages where status in ('queued','retry') and next_attempt_at<now()"))[0].s);
   const hooksPending = num((await q<{ n: string }>("select count(*) n from webhook_deliveries where status in ('pending','retry')"))[0].n);
   const hooksDead = num((await q<{ n: string }>("select count(*) n from webhook_deliveries where status='dead'"))[0].n);
-  return { auditChainOk: chain.ok, auditChecked: chain.checked, ledgerBalanced: lines.d === lines.c, unbalancedEntries: unbalanced, mailQueued, mailLagSeconds: mailLagS, webhooksPending: hooksPending, webhooksDead: hooksDead, problems: [!chain.ok && "audit chain broken", (lines.d !== lines.c || unbalanced > 0) && "ledger unbalanced"].filter(Boolean) as string[] };
+  const { workflowStats } = await import("./workflow"); const wf = await workflowStats();
+  return { workflows: wf, auditChainOk: chain.ok, auditChecked: chain.checked, ledgerBalanced: lines.d === lines.c, unbalancedEntries: unbalanced, mailQueued, mailLagSeconds: mailLagS, webhooksPending: hooksPending, webhooksDead: hooksDead, problems: [!chain.ok && "audit chain broken", (lines.d !== lines.c || unbalanced > 0) && "ledger unbalanced"].filter(Boolean) as string[] };
 }
 async function _runIntegrityJob(now = new Date()) {
   const r = await integrityReport();

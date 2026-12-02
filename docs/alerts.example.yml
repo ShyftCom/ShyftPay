@@ -29,3 +29,15 @@ groups:
         for: 15m
         labels: { severity: warning }
         annotations: { summary: "Large webhook delivery backlog" }
+  - name: shyftpay-workflows
+    rules:
+      - alert: ShyftPayWorkflowFailed
+        expr: shyftpay_workflow_failed > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "A durable workflow exhausted its retries — open /admin/workflows and retry or cancel it" }
+      - alert: ShyftPayWorkflowOverdue
+        expr: shyftpay_workflow_overdue_seconds > 300
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Workflow runs are overdue (worker down or stuck)" }
