@@ -30,7 +30,7 @@
     "@simplewebauthn/server": "^13.3.3",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "lucide-react": "^1.84.0",
     "material-symbols": "^0.49.0",
     "next": "^15.5.29",
