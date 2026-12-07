@@ -7,6 +7,7 @@
 - **Database**: PostgreSQL ≥ 15 (tested on 17). Required in production (`DATABASE_URL`); embedded PGlite is development-only and refused.
 - **Files**: KYB documents, ticket attachments and generated reports are envelope-encrypted (AES-256-GCM, per-file key wrapped by `APP_ENC_KEY`) and written to `UPLOAD_DIR`. **Single-host limitation**: this is a local directory — use a persistent encrypted volume. An S3-compatible adapter is not implemented yet (see checklist).
 - **TLS / WAF / DDoS**: terminate in front of the app (reverse proxy or load balancer). The app sets HSTS, CSP, framing and isolation headers but does not terminate TLS.
+- **Client IP**: rate limits and risk signals read `x-real-ip`, then the first `x-forwarded-for` entry. The proxy in front of the app must overwrite both; otherwise clients can spoof them. IP country is only read on Vercel.
 - **Secrets**: `APP_ENC_KEY` must come from a KMS/HSM-backed secret store. It is never part of backups.
 
 ## First deployment
@@ -31,6 +32,12 @@ Structured JSON logs with redaction (`src/lib/log.ts`). Health endpoints for orc
 
 ## Antivirus (ClamAV)
 Set `CLAMAV_HOST` (and `CLAMAV_PORT`, default 3310). The compose file includes a `clamav` service (first start downloads signatures, a few minutes). Uploads (KYB documents, ticket attachments) are scanned after the built-in heuristics; a detected file is quarantined, and an unreachable scanner rejects the upload with a retry message rather than accepting an unscanned file. Without `CLAMAV_HOST` only the heuristic runs (a production warning is logged).
+
+## Vercel (serverless)
+Set these in the Vercel project (Settings > Environment Variables), then redeploy. Keep `MIGRATE_ON_START=1`.
+- **Email (Brevo)**: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_TX`, `EMAIL_FROM_MKT` (verified senders), `EMAIL_WEBHOOK_SECRET`. Without them mail is not sent.
+- **File storage (required for uploads)**: the filesystem is not writable/persistent. `S3_BUCKET`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, plus `S3_ENDPOINT` (and `S3_FORCE_PATH_STYLE=1` where needed) for non-AWS stores. Private bucket.
+- **Scheduler**: `CRON_SECRET` (random, 16+ characters). `vercel.json` calls `/api/cron/tick` once a day, which every plan allows. That is too slow for webhooks, email and billing: on a paid plan raise the schedule to `* * * * *`, or have an external scheduler call the endpoint every minute with `Authorization: Bearer <CRON_SECRET>`.
 
 ## Tracing (OpenTelemetry)
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `https://otel.example.com` or your collector `http://otel-collector:4318`) to export traces over OTLP/HTTP; unset = tracing is a no-op. Standard variables apply: `OTEL_EXPORTER_OTLP_HEADERS` (auth, e.g. `Authorization=Bearer …`), `OTEL_SERVICE_NAME` (default `shyftpay`), `OTEL_TRACES_SAMPLER_ARG` (0–1; default **0.1** in production, 1 in dev). `OTEL_TRACE_BACKGROUND=1` also traces the polling loops (webhook dispatcher, mail queue, billing, banking), which are untraced by default because idle ticks would drown real traces.

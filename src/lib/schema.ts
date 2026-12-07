@@ -189,4 +189,9 @@ create or replace function check_balanced() returns trigger as $$ declare d bigi
 drop trigger if exists jl_balanced on journal_lines;
 create constraint trigger jl_balanced after insert on journal_lines deferrable initially deferred for each row execute function check_balanced();
 alter table organizations add column if not exists embed_origins text[] not null default '{}'; -- origins allowed to frame /embed/pay/* (card fields SDK)
+-- pseudonymous checkout attempts for risk scoring (keyed hashes only, purged after 90 days by the housekeeping job)
+create table if not exists checkout_attempts(id bigserial primary key, payment_id uuid not null references payments(id), org_id uuid not null, ip_hash text, ipnet_hash text, device_hash text, card_fp text, ip_country text, outcome text, created_at timestamptz not null default now());
+create index if not exists checkout_attempts_ip on checkout_attempts(ip_hash, created_at);
+create index if not exists checkout_attempts_device on checkout_attempts(device_hash, ipnet_hash, created_at);
+create index if not exists checkout_attempts_created on checkout_attempts(created_at);
 `;

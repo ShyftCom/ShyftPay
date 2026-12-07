@@ -197,4 +197,25 @@ export async function invoicePdf(invoiceId: string, lang: "fr" | "en" = "fr") {
   p.push({ x: 50, y: 40, text: T.note, size: 8 }); pages.push(p);
   return buildPdf(pages);
 }
+/** Credit note document. Only issued notes (refund executed) have one. Tax included in the amount is apportioned cumulatively so successive notes never exceed the invoice tax. */
+export async function creditNotePdf(creditNoteId: string, lang: "fr" | "en" = "fr") {
+  const c = (await q<{ number: string; invoice_id: string; amount_minor: string; reason: string | null; created_at: string; inv_number: string; issued_at: string; total_minor: string; tax_minor: string; tax_bps: number; currency: string; customer_name: string; customer_email: string; org: string }>(
+    "select c.number,c.invoice_id,c.amount_minor,c.reason,c.created_at,i.number inv_number,i.issued_at,i.total_minor,i.tax_minor,i.tax_bps,i.currency,i.customer_name,i.customer_email,o.name org from credit_notes c join invoices i on i.id=c.invoice_id join organizations o on o.id=c.org_id where c.id=$1 and c.status='issued'", [creditNoteId]))[0];
+  if (!c) return null;
+  const prior = BigInt((await q<{ s: string }>("select coalesce(sum(amount_minor),0) s from credit_notes where invoice_id=$1 and status='issued' and number<$2", [c.invoice_id, c.number]))[0].s);
+  const amount = BigInt(c.amount_minor), total = BigInt(c.total_minor), taxAll = BigInt(c.tax_minor);
+  const tax = total > 0n ? (taxAll * (prior + amount)) / total - (taxAll * prior) / total : 0n;
+  const T = lang === "en" ? { t: "CREDIT NOTE", to: "Billed to", date: "Issued", ref: "Corrects invoice", of: "dated", why: "Reason", ex: "Amount excl. tax", tax: "Tax", tot: "Total credited", note: "SANDBOX DOCUMENT — not a valid tax document" }
+    : { t: "AVOIR", to: "Facturé à", date: "Émis le", ref: "Rectifie la facture", of: "du", why: "Motif", ex: "Montant HT", tax: "Taxe", tot: "Total crédité", note: "DOCUMENT SANDBOX — ne constitue pas un document fiscal valide" };
+  const day = (d: string) => new Date(d).toISOString().slice(0, 10);
+  const p: PLine[] = [{ x: 50, y: 800, text: c.org, size: 16, bold: true }, { x: 545, y: 800, text: T.t, size: 16, bold: true, align: "r" }, { x: 545, y: 782, text: c.number, align: "r" },
+    { x: 50, y: 750, text: T.to, size: 9, bold: true }, { x: 50, y: 737, text: c.customer_name }, { x: 50, y: 724, text: c.customer_email, size: 9 }, { x: 545, y: 750, text: `${T.date}: ${day(c.created_at)}`, size: 9, align: "r" },
+    { x: 50, y: 690, text: `${T.ref} ${c.inv_number} ${T.of} ${day(c.issued_at)}`, bold: true }];
+  const why = `${T.why}: ${c.reason ?? ""}`; let y = 670; for (let i = 0; i < why.length; i += 90, y -= 14) p.push({ x: 50, y, text: why.slice(i, i + 90) });
+  y -= 16; const row = (k: string, v: bigint, bold = false) => { p.push({ x: 450, y, text: k, bold, align: "r" }, { x: 545, y, text: pdfMoney(v.toString(), c.currency), bold, align: "r" }); y -= 15; };
+  if (c.tax_bps) { row(T.ex, amount - tax); row(`${T.tax} (${(c.tax_bps / 100).toFixed(c.tax_bps % 100 ? 2 : 0)}%)`, tax); }
+  row(T.tot, amount, true);
+  p.push({ x: 50, y: 40, text: T.note, size: 8 });
+  return buildPdf([p]);
+}
 export const runBilling = tracedLoop("job.billing", _runBilling);

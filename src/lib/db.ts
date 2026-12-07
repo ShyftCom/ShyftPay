@@ -31,6 +31,7 @@ async function init() {
   const prod = process.env.NODE_ENV === "production";
   if (!prod || process.env.MIGRATE_ON_START === "1") { const { migrate } = await import("./migrate"); await migrate(d); }
   if (!prod && !process.env.PG_PATH) { const { seed } = await import("./seed"); await seed(d); }
+  if (prod && process.env.MIGRATE_ON_START === "1" && !process.env.PG_PATH) { const { ensureDefaultRules } = await import("./risk"); await ensureDefaultRules(d); } // the dev seed is off in production: add missing default risk rules (never overwrites edited ones)
   if (process.env.PG_PATH) return d; // test mode: no background workers
   const { startBackgroundJobs } = await import("./jobs"); if (process.env.DISABLE_BACKGROUND_JOBS !== "1") await startBackgroundJobs();
   return d;

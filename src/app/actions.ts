@@ -1,4 +1,5 @@
 "use server";
+import { clientIp, netContext } from "@/lib/netsignals";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
@@ -64,7 +65,7 @@ export async function pay(id: string, fd: FormData) {
   let to = fd.get("embed") === "1" ? `/embed/pay/${id}` : `/pay/${id}`; // embed=1: hosted card fields inside a merchant iframe (see /embed/pay/[id])
   try {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Paiement introuvable");
-    const ip = ((await headers()).get("x-forwarded-for") ?? "local").split(",")[0].trim();
+    const hd = await headers(); const ip = clientIp(hd); const net = netContext(hd);
     if (!(await throttle(`card:${id}`, 6, 15 * 60_000)) || !(await throttle(`cardip:${ip}`, 30, 3_600_000))) throw new Error("Trop de tentatives, réessayez plus tard");
     const me = await getUser(); const cust = me?.kind === "customer" ? me : null; const pm = String(fd.get("pm") ?? "");
     const { CardError, SCHEMES } = await import("@/lib/cardmeta"); const C = await import("@/lib/customer");
@@ -72,7 +73,7 @@ export async function pay(id: string, fd: FormData) {
     if (pm) {
       if (!cust) throw new C.CustomerError("Connectez-vous pour utiliser une carte enregistrée");
       if (!(await C.isVerified(cust.id))) throw new C.CustomerError("Vérifiez votre email pour utiliser vos cartes enregistrées");
-      status = await confirmSaved(id, cust.id, pm);
+      status = await confirmSaved(id, cust.id, pm, net);
     } else {
       const exp = String(fd.get("exp") ?? "").split("/").map((x) => x.trim()); const scheme = String(fd.get("scheme") ?? "");
       if (!(SCHEMES as string[]).includes(scheme)) throw new CardError("Type de carte invalide");
@@ -81,7 +82,7 @@ export async function pay(id: string, fd: FormData) {
         if (fd.get("consent") !== "on") throw new C.CustomerError("Consentement requis pour enregistrer la carte");
         if (!cust) { if (password.length < 10) throw new C.CustomerError("Mot de passe : 10 caractères minimum"); if (await C.emailExists(email)) throw new C.CustomerError("Un compte existe déjà avec cet email : connectez-vous pour enregistrer votre carte"); }
       }
-      status = await confirmPayment(id, { pan: String(fd.get("pan") ?? ""), expMonth: Number(exp[0]), expYear: Number(exp[1]), cvc: String(fd.get("cvc") ?? ""), scheme: scheme as "cib", name, email, country: String(fd.get("country") ?? ""), postal: String(fd.get("postal") ?? "") }, { userId: cust?.id });
+      status = await confirmPayment(id, { pan: String(fd.get("pan") ?? ""), expMonth: Number(exp[0]), expYear: Number(exp[1]), cvc: String(fd.get("cvc") ?? ""), scheme: scheme as "cib", name, email, country: String(fd.get("country") ?? ""), postal: String(fd.get("postal") ?? "") }, { userId: cust?.id, net });
       if (wantSave) {
         saved = "0";
         if (status === "succeeded") { try {

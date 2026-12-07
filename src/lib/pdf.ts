@@ -1,6 +1,8 @@
 /** Minimal dependency-free PDF writer (Helvetica, Latin-1). Non-Latin scripts (Arabic) are not rendered: they fall back to "?". */
 export type PLine = { x: number; y: number; text: string; size?: number; bold?: boolean; align?: "l" | "r" };
-const clean = (t: string) => t.replace(/[  ]/g, " ").replace(/[^\x20-\x7e¡-ÿ]/g, "?");
+// typographic punctuation common in French has no glyph in our Latin-1 subset: use the plain equivalent instead of "?"
+const PLAIN: Record<string, string> = { "\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u0153": "oe", "\u0152": "OE" };
+const clean = (t: string) => t.replace(/[\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u0152\u0153]/g, (c) => PLAIN[c]).replace(/[  ]/g, " ").replace(/[^\x20-\x7e¡-ÿ]/g, "?");
 const esc = (t: string) => clean(t).replace(/([()\\])/g, "\\$1");
 const width = (t: string, size: number, bold?: boolean) => [...clean(t)].reduce((w, c) => w + (/\d/.test(c) ? 0.556 : c === " " || c === "," || c === "." ? 0.278 : bold ? 0.6 : 0.55), 0) * size;
 export function buildPdf(pages: PLine[][]): Buffer {

@@ -1,14 +1,15 @@
 import { q, withTx, num, type Tx } from "./db";
 import { audit } from "./audit";
+import { ATTEMPT_RETENTION_DAYS, type NetContext } from "./netsignals";
 
 type Actor = { id: string; role: string };
-export type Subject = { type: "payment" | "settlement" | "kyb" | "transfer"; id: string; orgId: string; amount?: number; email?: string | null; now?: Date };
+export type Subject = { type: "payment" | "settlement" | "kyb" | "transfer"; id: string; orgId: string; amount?: number; email?: string | null; now?: Date; net?: NetContext; billingCountry?: string | null };
 export type Signal = { rule: string; version: number; category: string; points: number; detail: string };
 export type Rule = { id: string; key: string; version: number; category: "fraud" | "aml" | "kyb"; name: string; description: string | null; kind: string; params: Record<string, number>; points: number; enabled: boolean; active: boolean };
 export const LEVELS = { medium: 30, high: 60 };
 
 /** Which subject types each rule kind applies to. */
-const APPLIES: Record<string, Subject["type"][]> = { velocity_email: ["payment"], failures_email: ["payment"], failures_org: ["payment"], amount_outlier: ["payment"], new_merchant_large: ["payment"], refund_rate: ["payment", "settlement"], dispute_rate: ["payment", "settlement"], declared_volume: ["payment", "settlement"], structuring: ["payment"], settlement_size: ["settlement"], duplicate_identity: ["kyb"], transfer_large: ["transfer"], new_beneficiary_transfer: ["transfer"] };
+const APPLIES: Record<string, Subject["type"][]> = { velocity_email: ["payment"], failures_email: ["payment"], failures_org: ["payment"], amount_outlier: ["payment"], new_merchant_large: ["payment"], refund_rate: ["payment", "settlement"], dispute_rate: ["payment", "settlement"], declared_volume: ["payment", "settlement"], structuring: ["payment"], settlement_size: ["settlement"], duplicate_identity: ["kyb"], transfer_large: ["transfer"], new_beneficiary_transfer: ["transfer"], velocity_ip: ["payment"], failures_ip: ["payment"], cards_ip: ["payment"], cards_device: ["payment"], emails_ip: ["payment"], ip_country_mismatch: ["payment"] };
 
 export const DEFAULT_RULES: Omit<Rule, "id" | "version" | "active">[] = [
   { key: "velocity_email", category: "fraud", name: "Vélocité par email", description: "Trop de paiements créés par le même email sur une courte période.", kind: "velocity_email", params: { window_min: 10, max: 4 }, points: 25, enabled: true },
@@ -24,12 +25,24 @@ export const DEFAULT_RULES: Omit<Rule, "id" | "version" | "active">[] = [
   { key: "transfer_large", category: "aml", name: "Virement de montant élevé", description: "Virement sortant supérieur au seuil (illustratif, à calibrer).", kind: "transfer_large", params: { amount_minor: 20000000 }, points: 35, enabled: true },
   { key: "new_beneficiary_transfer", category: "aml", name: "Virement vers un bénéficiaire récent", description: "Montant significatif vers un bénéficiaire créé il y a moins de 24 h.", kind: "new_beneficiary_transfer", params: { max_age_hours: 24, amount_minor: 5000000 }, points: 30, enabled: true },
   { key: "duplicate_identity", category: "kyb", name: "Identité marchand dupliquée", description: "NIF / RC / RIB déjà utilisé par un autre marchand (index aveugle).", kind: "duplicate_identity", params: {}, points: 70, enabled: true },
+  // Network/device signals. Mobile carriers share IP addresses between many users: thresholds are deliberately loose and must be calibrated.
+  { key: "velocity_ip", category: "fraud", name: "Vélocité par adresse IP", description: "Trop de tentatives de paiement depuis la même adresse (empreinte pseudonyme).", kind: "velocity_ip", params: { window_min: 10, max: 12 }, points: 20, enabled: true },
+  { key: "failures_ip", category: "fraud", name: "Échecs répétés (adresse IP)", description: "Plusieurs tentatives échouées depuis la même adresse.", kind: "failures_ip", params: { window_min: 60, max: 4 }, points: 30, enabled: true },
+  { key: "cards_ip", category: "fraud", name: "Plusieurs cartes (adresse IP)", description: "Nombre anormal de cartes différentes depuis la même adresse (test de cartes).", kind: "cards_ip", params: { window_min: 60, max: 5 }, points: 35, enabled: true },
+  { key: "cards_device", category: "fraud", name: "Plusieurs cartes (appareil)", description: "Plusieurs cartes différentes depuis le même navigateur sur le même réseau.", kind: "cards_device", params: { window_min: 60, max: 4 }, points: 35, enabled: true },
+  { key: "emails_ip", category: "fraud", name: "Plusieurs emails (adresse IP)", description: "Nombre anormal d’emails acheteurs depuis la même adresse.", kind: "emails_ip", params: { window_min: 60, max: 8 }, points: 20, enabled: true },
+  { key: "ip_country_mismatch", category: "fraud", name: "Pays IP ≠ pays de facturation", description: "Le pays de connexion diffère du pays de facturation déclaré (si la plateforme le fournit).", kind: "ip_country_mismatch", params: {}, points: 15, enabled: true },
 ];
-export async function ensureDefaultRules() {
-  for (const r of DEFAULT_RULES) await q("insert into risk_rules(key,version,category,name,description,kind,params,points,enabled) values($1,1,$2,$3,$4,$5,$6,$7,$8) on conflict (key,version) do nothing", [r.key, r.category, r.name, r.description, r.kind, JSON.stringify(r.params), r.points, r.enabled]);
+export async function ensureDefaultRules(tx?: Tx) {
+  for (const r of DEFAULT_RULES) await q("insert into risk_rules(key,version,category,name,description,kind,params,points,enabled) values($1,1,$2,$3,$4,$5,$6,$7,$8) on conflict (key,version) do nothing", [r.key, r.category, r.name, r.description, r.kind, JSON.stringify(r.params), r.points, r.enabled], tx);
 }
 export const activeRules = () => q<Rule>("select * from risk_rules where active order by category,key");
 
+/** Counts over recent checkout attempts. `expr`, `where` are constants from this file, never user input. */
+async function attempts(expr: string, where: string, keys: string[], s: Subject, windowMin: number, tx?: Tx) {
+  const n = keys.length;
+  return num((await q<{ n: string }>(`select count(${expr}) n from checkout_attempts a join payments p on p.id=a.payment_id where ${where} and a.created_at > $${n + 1}::timestamptz - make_interval(mins=>$${n + 2})`, [...keys, iso(s), windowMin], tx))[0].n);
+}
 type Ev = (p: Record<string, number>, s: Subject, tx?: Tx) => Promise<string | null>;
 const iso = (s: Subject) => (s.now ?? new Date()).toISOString();
 const EVAL: Record<string, Ev> = {
@@ -49,6 +62,12 @@ const EVAL: Record<string, Ev> = {
   async settlement_size(p, s) { return s.amount && s.amount >= p.amount_minor ? `Règlement de ${(s.amount / 100).toFixed(2)} DZD ≥ seuil ${(p.amount_minor / 100).toFixed(0)} DZD` : null; },
   async transfer_large(p, s) { return s.amount && s.amount >= p.amount_minor ? `Virement de ${(s.amount / 100).toFixed(2)} DZD ≥ seuil ${(p.amount_minor / 100).toFixed(0)} DZD` : null; },
   async new_beneficiary_transfer(p, s, tx) { if (!s.amount || s.amount < p.amount_minor) return null; const r = (await q<{ h: string }>("select extract(epoch from ($2::timestamptz - b.created_at))/3600 h from transfers t join beneficiaries b on b.id=t.beneficiary_id where t.id=$1", [s.id, iso(s)], tx))[0]; return r && num(r.h) < p.max_age_hours ? `Bénéficiaire créé il y a ${Math.floor(num(r.h))} h, montant ${(s.amount / 100).toFixed(2)} DZD` : null; },
+  async velocity_ip(p, s, tx) { if (!s.net?.ipHash) return null; const n = await attempts("*", "a.ip_hash=$1", [s.net.ipHash], s, p.window_min, tx); return n >= p.max ? `${n} tentatives en ${p.window_min} min depuis la même adresse` : null; },
+  async failures_ip(p, s, tx) { if (!s.net?.ipHash) return null; const n = await attempts("*", "a.ip_hash=$1 and a.outcome='failed'", [s.net.ipHash], s, p.window_min, tx); return n >= p.max ? `${n} échecs en ${p.window_min} min depuis la même adresse` : null; },
+  async cards_ip(p, s, tx) { if (!s.net?.ipHash) return null; const n = await attempts("distinct a.card_fp", "a.ip_hash=$1", [s.net.ipHash], s, p.window_min, tx); return n >= p.max ? `${n} cartes différentes en ${p.window_min} min depuis la même adresse` : null; },
+  async cards_device(p, s, tx) { if (!s.net?.deviceHash || !s.net.netHash) return null; const n = await attempts("distinct a.card_fp", "a.device_hash=$1 and a.ipnet_hash=$2", [s.net.deviceHash, s.net.netHash], s, p.window_min, tx); return n >= p.max ? `${n} cartes différentes en ${p.window_min} min depuis le même appareil et réseau` : null; },
+  async emails_ip(p, s, tx) { if (!s.net?.ipHash) return null; const n = await attempts("distinct p.customer_email", "a.ip_hash=$1", [s.net.ipHash], s, p.window_min, tx); return n >= p.max ? `${n} emails différents en ${p.window_min} min depuis la même adresse` : null; },
+  async ip_country_mismatch(_p, s) { const ip = s.net?.ipCountry, bill = s.billingCountry; return ip && bill && ip !== bill ? `Connexion depuis ${ip}, facturation ${bill}` : null; },
   async duplicate_identity(_p, s, tx) { const r = await q<{ field_key: string; n: string }>("select a.field_key, count(distinct b.org_id) n from kyb_identifiers a join kyb_identifiers b on b.field_key=a.field_key and b.hash=a.hash and b.org_id<>a.org_id where a.org_id=$1 group by a.field_key", [s.orgId], tx); return r.length ? `Identifiant(s) déjà utilisé(s) par d’autres marchands : ${r.map((x) => `${x.field_key} (${x.n})`).join(", ")}` : null; },
 };
 
@@ -94,6 +113,8 @@ export async function evaluate(s: Subject, tx?: Tx): Promise<Decision> {
   }
   return out;
 }
+
+export async function purgeCheckoutAttempts() { await q("delete from checkout_attempts where created_at < now() - make_interval(days=>$1)", [ATTEMPT_RETENTION_DAYS]); }
 
 // ---------- holds ----------
 /** True when settlement must wait: open case on the payment/settlement, or an active org-level hold. */

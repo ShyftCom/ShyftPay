@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { q, num } from "@/lib/db";
 import { confirmPayment } from "@/lib/payments";
 import { createProduct, createPrice, createCoupon, createLink, startLinkCheckout, getLink, linkState, archive, toMinor } from "@/lib/commerce";
-import { computeTotals, createInvoice, finalizeInvoice, voidInvoice, payInvoice, createCreditNote, createSubscription, cancelSubscription, runBilling, addInterval, invoicePdf } from "@/lib/billing";
+import { computeTotals, createInvoice, finalizeInvoice, voidInvoice, payInvoice, createCreditNote, createSubscription, cancelSubscription, runBilling, addInterval, invoicePdf, creditNotePdf } from "@/lib/billing";
 import { buildPdf } from "@/lib/pdf";
 import { trialBalance } from "@/lib/ledger";
 
@@ -178,5 +178,14 @@ describe("pdf", () => {
     expect(s.startsWith("%PDF-1.4")).toBe(true); expect(s.trimEnd().endsWith("%%EOF")).toBe(true); expect(s).toContain("\\(test\\)"); expect(s).toMatch(/startxref\n\d+\n%%EOF/);
     const id = await paidInvoice(123456); const pdf = (await invoicePdf(id))!.toString("latin1"); expect(pdf).toMatch(/INV-\d{4}-\d{6}/); expect(pdf).toContain("SANDBOX");
     expect(await invoicePdf("00000000-0000-0000-0000-000000000000")).toBeNull();
+  });
+  it("renders issued credit notes with the invoice reference; typographic punctuation survives", async () => {
+    expect(buildPdf([[{ x: 1, y: 1, text: "l’avoir — “ok”" }]]).toString("latin1")).toContain("l'avoir - \"ok\"");
+    const inv = await paidInvoice(100000); const number = await createCreditNote(A, org, inv, 40000, "Retour d’un article");
+    const id = (await q<{ id: string }>("select id from credit_notes where invoice_id=$1 and number=$2", [inv, number]))[0].id;
+    const s = (await creditNotePdf(id))!.toString("latin1");
+    expect(s).toContain(number); expect(s).toMatch(/Rectifie la facture INV-\d{4}-\d{6}/); expect(s).toContain("400,00 DZD"); expect(s).toContain("Retour d'un article"); expect(s).toContain("SANDBOX");
+    expect((await creditNotePdf(id, "en"))!.toString("latin1")).toContain("CREDIT NOTE");
+    await q("update credit_notes set status='failed' where id=$1", [id]); expect(await creditNotePdf(id)).toBeNull(); // no document for a note whose refund did not happen
   });
 });

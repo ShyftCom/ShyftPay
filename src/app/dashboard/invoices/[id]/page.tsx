@@ -14,7 +14,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const i = (await q<Record<string, string | number | null>>("select * from invoices where id=$1 and org_id=$2", [id, u.org_id]))[0]; if (!i) notFound();
   const lines = await q<{ description: string; quantity: number; unit_amount_minor: string }>("select description,quantity,unit_amount_minor from invoice_lines where invoice_id=$1", [id]);
   const events = await q<{ kind: string; body: string; created_at: string }>("select kind,body,created_at from invoice_events where invoice_id=$1 order by id desc", [id]);
-  const cns = await q<{ number: string; amount_minor: string; reason: string; status: string }>("select number,amount_minor,reason,status from credit_notes where invoice_id=$1 order by created_at", [id]);
+  const cns = await q<{ id: string; number: string; amount_minor: string; reason: string; status: string }>("select id,number,amount_minor,reason,status from credit_notes where invoice_id=$1 order by created_at", [id]);
   const h = await headers(); const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`; const M = (v: unknown) => money(String(v ?? 0), "DZD", lang);
   const status = String(i.status); const manage = can(u.role, "commerce:manage");
   return (
@@ -28,7 +28,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         {status !== "draft" && <div className="rounded bg-zinc-50 p-2 text-xs">Lien de paiement client : <a className="font-mono text-brand-600 break-all" href={`/i/${i.token}`} target="_blank">{origin}/i/{String(i.token)}</a></div>}
         <div className="flex flex-wrap gap-2">{manage && status === "draft" && <form action={sendInvoice.bind(null, id)}><button className="btn">Émettre la facture</button></form>}{manage && ["draft", "open"].includes(status) && <form action={voidInv.bind(null, id)}><button className="btn-ghost">Annuler</button></form>}</div>
         {status === "paid" && can(u.role, "payments:refund") && <form action={creditNote.bind(null, id)} className="mt-2 flex flex-wrap items-end gap-2 border-t pt-3"><div><label className="label">Avoir — montant (DZD)</label><input className="input" name="amount" type="number" step="0.01" min="1" required /></div><div className="grow"><label className="label">Motif</label><input className="input" name="reason" required minLength={3} maxLength={200} /></div><button className="btn-ghost">Émettre l’avoir + rembourser</button></form>}
-        {cns.map((c) => <div key={c.number} className="flex justify-between border-t pt-1 text-xs"><span>{c.number} — {c.reason}</span><span className="font-mono tabular-nums">-{M(c.amount_minor)} ({c.status})</span></div>)}</div>
+        {cns.map((c) => <div key={c.number} className="flex justify-between border-t pt-1 text-xs"><span>{c.number} — {c.reason}{c.status === "issued" && <> · <a className="text-brand-600" href={`/api/credit-notes/${c.id}/pdf`}>PDF (FR)</a> · <a className="text-brand-600" href={`/api/credit-notes/${c.id}/pdf?lang=en`}>PDF (EN)</a></>}</span><span className="font-mono tabular-nums">-{M(c.amount_minor)} ({c.status})</span></div>)}</div>
       <div className="card space-y-2 text-sm"><h2 className="font-medium">Historique</h2>{events.map((e, k) => <div key={k} className="border-t pt-1"><div className="text-xs text-zinc-500">{dt(e.created_at, lang)}</div>{e.body}</div>)}</div></div>
     </Shell>);
 }

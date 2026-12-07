@@ -9,6 +9,7 @@ import { startWorkflow } from "./workflow";
 import { PAYMENT_EXPIRY_HOURS } from "./workflow-defs";
 import { digits, detectScheme, last4, validateCard, maskedLabel, type CardInput } from "./cardmeta";
 import { evaluate } from "./risk";
+import type { NetContext } from "./netsignals";
 import { emailTo, notifyOrg } from "./notify";
 import { fmtMoney } from "./mail-templates";
 
@@ -101,22 +102,22 @@ async function capture(tx: Tx, p: Payment) {
 
 /** Confirm with a sandbox test number. Server-authoritative; browser redirects are never trusted. */
 export type CheckoutCard = CardInput & { email?: string; country?: string; postal?: string };
-type Resolved = { outcome: "succeeded" | "failed" | "requires_authentication"; brand: string; last4: string; expMonth: number | null; expYear: number | null; fp: string; email?: string; country?: string; postal?: string; userId?: string | null };
+type Resolved = { outcome: "succeeded" | "failed" | "requires_authentication"; brand: string; last4: string; expMonth: number | null; expYear: number | null; fp: string; email?: string; country?: string; postal?: string; userId?: string | null; net?: NetContext };
 /** `input` is either a bare test number (legacy API/tests) or the full checkout card. Only brand/last4/expiry/fingerprint are persisted: never the number, CVC or name. */
-export async function confirmPayment(id: string, input: string | CheckoutCard, opts: { userId?: string } = {}) {
+export async function confirmPayment(id: string, input: string | CheckoutCard, opts: { userId?: string; net?: NetContext } = {}) {
   const key = digits(typeof input === "string" ? input : input.pan);
   const card = SANDBOX_CARDS[key];
   const meta = typeof input === "string" ? { brand: detectScheme(key) ?? "unknown", expMonth: null as number | null, expYear: null as number | null } : { brand: validateCard(input).brand as string, expMonth: input.expMonth, expYear: input.expYear < 100 ? 2000 + input.expYear : input.expYear };
   if (!card) throw new Error("Sandbox : utilisez un numéro de test (aucune vraie carte n’est acceptée)");
   const extra = typeof input === "string" ? null : input;
-  return settle(id, { outcome: card.outcome, brand: meta.brand, last4: last4(key), expMonth: meta.expMonth, expYear: meta.expYear, fp: blindIndex("card", key).slice(0, 32), email: extra?.email, country: extra?.country, postal: extra?.postal, userId: opts.userId });
+  return settle(id, { outcome: card.outcome, brand: meta.brand, last4: last4(key), expMonth: meta.expMonth, expYear: meta.expYear, fp: blindIndex("card", key).slice(0, 32), email: extra?.email, country: extra?.country, postal: extra?.postal, userId: opts.userId, net: opts.net });
 }
 /** Charge a customer's saved payment method (vault token). The caller must have authorised the customer; this re-checks ownership and that the method is active. No card number exists anywhere in this path. */
-export async function confirmSaved(id: string, userId: string, methodId: string) {
+export async function confirmSaved(id: string, userId: string, methodId: string, net?: NetContext) {
   const m = (await q<{ id: string; user_id: string; brand: string; last4: string; exp_month: number; exp_year: number; fingerprint: string; sandbox_outcome: Resolved["outcome"] }>("select id,user_id,brand,last4,exp_month,exp_year,fingerprint,sandbox_outcome from payment_methods where id=$1 and user_id=$2 and deleted_at is null", [methodId, userId]))[0];
   if (!m) throw new Error("Moyen de paiement introuvable");
   const now = new Date(); if (m.exp_year < now.getUTCFullYear() || (m.exp_year === now.getUTCFullYear() && m.exp_month < now.getUTCMonth() + 1)) throw new Error("Carte expirée");
-  const r = await settle(id, { outcome: m.sandbox_outcome, brand: m.brand, last4: m.last4, expMonth: m.exp_month, expYear: m.exp_year, fp: m.fingerprint, userId, });
+  const r = await settle(id, { outcome: m.sandbox_outcome, brand: m.brand, last4: m.last4, expMonth: m.exp_month, expYear: m.exp_year, fp: m.fingerprint, userId, net });
   await audit({ actorId: userId, action: "payment_method.used", resource: "payment_method", resourceId: m.id, meta: { payment: id } }); return r;
 }
 async function _settle(id: string, r: Resolved) {
@@ -129,11 +130,14 @@ async function _settle(id: string, r: Resolved) {
         [id, r.brand, r.last4, r.expMonth, r.expYear, r.fp, /^[A-Za-z]{2}$/.test(r.country ?? "") ? r.country!.toUpperCase() : null, r.postal?.trim().slice(0, 12) || null, email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null, r.userId ?? null], tx);
       Object.assign(p, { card_brand: r.brand, card_last4: r.last4, card_exp_month: r.expMonth, card_exp_year: r.expYear, customer_email: p.customer_email ?? (email || null) });
     }
+    let attempt: string | undefined; // recorded before scoring so the current try counts
+    const attemptOutcome = async (o: string) => { if (attempt) await q("update checkout_attempts set outcome=$2 where id=$1", [attempt, o], tx); };
     if (["requires_payment_method", "failed"].includes(p.status)) {
       await assertPayable(tx, p);
-      const rd = await evaluate({ type: "payment", id: p.id, orgId: p.org_id, amount: num(p.amount_minor), email: p.customer_email }, tx);
+      if (r.net) attempt = (await q<{ id: string }>("insert into checkout_attempts(payment_id,org_id,ip_hash,ipnet_hash,device_hash,card_fp,ip_country) values($1,$2,$3,$4,$5,$6,$7) returning id", [p.id, p.org_id, r.net.ipHash, r.net.netHash, r.net.deviceHash, r.fp, r.net.ipCountry], tx))[0].id;
+      const rd = await evaluate({ type: "payment", id: p.id, orgId: p.org_id, amount: num(p.amount_minor), email: p.customer_email, net: r.net, billingCountry: /^[A-Za-z]{2}$/.test(r.country ?? "") ? r.country!.toUpperCase() : null }, tx);
       if (rd.decision === "block") { // explicit, human-curated control only (block list / temporary pause): fail safely, never reach the provider
-        await setStatus(tx, p, "processing"); await setStatus(tx, p, "failed");
+        await setStatus(tx, p, "processing"); await setStatus(tx, p, "failed"); await attemptOutcome("blocked");
         await emitEvent(p.org_id, "payment.failed", paymentObject(p), tx);
         await audit({ action: "risk.payment_blocked", resource: "payment", resourceId: id, meta: { event: rd.eventId } }, tx);
         return p.status;
@@ -141,7 +145,7 @@ async function _settle(id: string, r: Resolved) {
     }
     await setStatus(tx, p, "processing");
     await q("update payments set provider_ref=$2 where id=$1", [id, `sbx_${id.slice(0, 8)}`], tx);
-    await setStatus(tx, p, r.outcome);
+    await setStatus(tx, p, r.outcome); await attemptOutcome(r.outcome);
     if (r.outcome === "succeeded") await capture(tx, p);
     await emitEvent(p.org_id, `payment.${r.outcome}` as "payment.succeeded", paymentObject(p), tx);
     await audit({ action: `payment.${r.outcome}`, resource: "payment", resourceId: id }, tx);
@@ -154,6 +158,7 @@ export async function completeAuth(id: string, approve: boolean) {
   return withTx(async (tx) => {
     const p = await lock(tx, id);
     await setStatus(tx, p, approve ? "succeeded" : "failed");
+    await q("update checkout_attempts set outcome=$2 where payment_id=$1 and outcome='requires_authentication'", [id, p.status], tx);
     if (approve) await capture(tx, p);
     await emitEvent(p.org_id, approve ? "payment.succeeded" : "payment.failed", paymentObject(p), tx);
     await audit({ action: approve ? "payment.succeeded" : "payment.failed", resource: "payment", resourceId: id, meta: { via: "3ds-sandbox" } }, tx);

@@ -63,7 +63,7 @@
 - Webhook events added: invoice.finalized, invoice.paid, subscription.past_due
 - Navigation moved to src/lib/nav.ts (design session owns components/ui.tsx); ui.tsx merchantNav is now unused
 - Tests: 58 passing (17 new)
-- Gaps: reminder emails (no provider), donation/open-amount links, per-link branding, product images, inventory, shipping rates on checkout, discounts on invoices via coupon (manual discount only), credit notes PDF, UI pages French-only, subscription plan changes/proration
+- Gaps: reminder emails (no provider), donation/open-amount links, per-link branding, product images, inventory, shipping rates on checkout, discounts on invoices via coupon (manual discount only), UI pages French-only, subscription plan changes/proration
 
 ## Risk + compliance (v0.7) — done
 - Risk engine: 11 versioned rules (fraud: email velocity, repeated failures email/org, amount outlier, new-merchant-large, refund rate, dispute rate; AML: declared-volume vs KYB, structuring near threshold, large settlement; KYB: duplicate identity via keyed blind index of NIF/NIS/RC/RIB). Score 0-100 (medium>=30, high>=60), every non-trivial evaluation stored immutably with per-rule explanation + rule version
@@ -235,3 +235,18 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 - Tests: tests/sdk.test.ts. Verified in a real browser with a cross-origin host page (test card → `succeeded` event).
 - Verified in a browser: registered origin frames and pays; unregistered origin gets a blank frame. Note: X-Frame-Options SAMEORIGIN is still sent on /embed/* — Chrome lets CSP frame-ancestors supersede it (tested); keep an eye on other browsers.
 - Gaps: publishable keys / client secrets (the payment id is the capability), npm publish, PHP/Python clients, React component, i18n of embed beyond existing checkout strings.
+
+## IP & device risk signals
+- `src/lib/netsignals.ts`: keyed hashes of IP, network (/24, /48) and user-agent+language; IP country on Vercel only. No raw IP/UA stored.
+- `checkout_attempts` table (hashed card paths only), purged after 90 days by the housekeeping job; privacy policy updated (fr/en/ar).
+- Rules: velocity_ip, failures_ip, cards_ip, cards_device, emails_ip, ip_country_mismatch. Score/flag only; blocking stays block list/pause. Thresholds are uncalibrated (carrier NAT).
+- Default risk rules are now inserted (if missing) in production by `npm run migrate` and by MIGRATE_ON_START; before this only the dev seed added them.
+- Tests: `tests/netsignals.test.ts`. Not checked in a browser.
+
+## Credit note PDFs
+- `creditNotePdf` (fr/en) for issued notes only, with original invoice reference and apportioned tax. Merchant download `/api/credit-notes/<id>/pdf`, customer download from `/i/<token>`. Invoice PDFs already existed.
+- PDF writer now maps typographic apostrophes/dashes/quotes instead of printing "?". Arabic is still not rendered. Not checked in a browser.
+
+## Serverless scheduler
+- `/api/cron/tick` (Bearer `CRON_SECRET`, 404 otherwise) drains due jobs; daily cron in `vercel.json`. Email and S3 storage adapters already existed: they need keys (docs/DEPLOYMENT.md, "Vercel").
+- Pending: Brevo account/key, S3 bucket, `CRON_SECRET` in Vercel; nothing verified against real providers.
