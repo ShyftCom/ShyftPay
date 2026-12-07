@@ -228,3 +228,10 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 
 ## Magento connector (done; UNVERIFIED live)
 - `src/lib/magento.ts` + shared `src/lib/pull-sync.ts` (PrestaShop re-based on it; `__setPrestaFetch` kept as alias), job `job_magento`, form on /dashboard/integrations, `integrations.kind` allows 'magento'. Tests: `tests/magento.test.ts`.
+
+## SDK + hosted card fields (done, sandbox)
+- Browser: `public/sdk/shyftpay.js` (`ShyftPay().mountCheckout({paymentId, container, onSuccess…})` or `<div data-shyftpay-payment=ID>`), iframe to `/embed/pay/[id]` (CardForm only). Framing is an ALLOWLIST: per-business `organizations.embed_origins` (https origins, max 10, MFA step-up + audit, page `/dashboard/embed`); middleware looks the origins up per payment via `/api/embed-origins/[id]` and sets `frame-ancestors 'self' <origins>`; no origin or lookup failure = same-origin only; never `*`. Every other page stays same-origin. Messages are status-only (ready/resize/succeeded/failed/requires_action), origin+source checked. 3DS redirects to the hosted page. Embedded submit never saves cards (no third-party cookies). SDK file is served cross-origin (next.config rule `/sdk/:path*`).
+- Node: `sdk/node` (zero deps): payments.create/retrieve/list/refund with auto Idempotency-Key + safe retries, `ShyftPay.constructEvent` (webhook signature, rotation-aware, 5 min tolerance). Docs: `/developers/sdk`.
+- Tests: tests/sdk.test.ts. Verified in a real browser with a cross-origin host page (test card → `succeeded` event).
+- Verified in a browser: registered origin frames and pays; unregistered origin gets a blank frame. Note: X-Frame-Options SAMEORIGIN is still sent on /embed/* — Chrome lets CSP frame-ancestors supersede it (tested); keep an eye on other browsers.
+- Gaps: publishable keys / client secrets (the payment id is the capability), npm publish, PHP/Python clients, React component, i18n of embed beyond existing checkout strings.

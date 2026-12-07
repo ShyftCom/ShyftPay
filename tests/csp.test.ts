@@ -16,8 +16,8 @@ describe("CSP nonces", () => {
     const m = /const themeInit = `([^`]*)`;/.exec(readFileSync("src/app/layout.tsx", "utf8")); expect(m).toBeTruthy();
     expect(THEME_SCRIPT_HASH).toBe("sha256-" + createHash("sha256").update(m![1]).digest("base64"));
   });
-  it("middleware issues a fresh nonce per request and forwards the same policy to the app", () => {
-    const a = middleware(new NextRequest("http://localhost/pricing")), b = middleware(new NextRequest("http://localhost/pricing"));
+  it("middleware issues a fresh nonce per request and forwards the same policy to the app", async () => {
+    const a = await middleware(new NextRequest("http://localhost/pricing")), b = await middleware(new NextRequest("http://localhost/pricing"));
     const na = /'nonce-([^']+)'/.exec(a.headers.get("content-security-policy")!)![1], nb = /'nonce-([^']+)'/.exec(b.headers.get("content-security-policy")!)![1];
     expect(na).not.toBe(nb); expect(na.length).toBeGreaterThan(20);
     expect(a.headers.get("x-middleware-request-content-security-policy")).toBe(a.headers.get("content-security-policy")); expect(a.headers.get("x-middleware-request-x-nonce")).toBe(na);

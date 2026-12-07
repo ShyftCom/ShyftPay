@@ -1,0 +1,1 @@
+{ "name": "shyftpay-node", "version": "0.1.0", "description": "ShyftPay server SDK (sandbox API)", "type": "module", "main": "shyftpay.mjs", "types": "shyftpay.d.ts", "exports": { ".": { "types": "./shyftpay.d.ts", "default": "./shyftpay.mjs" } }, "engines": { "node": ">=18" }, "license": "UNLICENSED", "private": true }

@@ -188,4 +188,5 @@ create or replace function check_balanced() returns trigger as $$ declare d bigi
   if d <> 0 then raise exception 'unbalanced journal entry'; end if; return null; end $$ language plpgsql;
 drop trigger if exists jl_balanced on journal_lines;
 create constraint trigger jl_balanced after insert on journal_lines deferrable initially deferred for each row execute function check_balanced();
+alter table organizations add column if not exists embed_origins text[] not null default '{}'; -- origins allowed to frame /embed/pay/* (card fields SDK)
 `;

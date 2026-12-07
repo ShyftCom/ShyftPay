@@ -61,7 +61,7 @@ export async function newPayment(fd: FormData) {
 /** Card checkout. The PAN/CVC/name only live in this request's memory: they are never logged, never put in a URL, never persisted (only brand, last 4, expiry and a keyed fingerprint are). Errors are generic and never echo input.
  *  "Save my card" (customer accounts): after a SUCCEEDED payment the card is stored as a vault token; guests create a customer account in the same step. Saved cards are only usable by their verified-email owner. */
 export async function pay(id: string, fd: FormData) {
-  let to = `/pay/${id}`;
+  let to = fd.get("embed") === "1" ? `/embed/pay/${id}` : `/pay/${id}`; // embed=1: hosted card fields inside a merchant iframe (see /embed/pay/[id])
   try {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Paiement introuvable");
     const ip = ((await headers()).get("x-forwarded-for") ?? "local").split(",")[0].trim();

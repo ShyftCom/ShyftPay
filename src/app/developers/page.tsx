@@ -14,6 +14,7 @@ export default function Docs() {
   -H "Content-Type: application/json" \\
   -d '{"amount": 250000, "description": "Commande #1042", "category": "physical"}'`}</Code>
         <p className="mt-2">La réponse contient <code>checkout_url</code> vers lequel rediriger le client. Rejouer la même <code>Idempotency-Key</code> renvoie le même paiement (409 si les paramètres diffèrent). Le statut final n’est jamais déduit de la redirection navigateur : utilisez les webhooks ou <code>GET /payments/:id</code>.</p></section>
+      <p className="rounded bg-sky-50 p-3 text-sky-900">Intégration plus rapide : <Link className="underline" href="/developers/sdk">SDK Node + champs carte hébergés (iframe)</Link>.</p>
       <section><h2 className="mb-2 text-lg font-semibold">Rembourser</h2><Code>{`curl -X POST $HOST/api/v1/payments/$ID/refunds \\
   -H "Authorization: Bearer $SK" -H "Idempotency-Key: refund-1042-a" \\
   -d '{"amount": 50000, "reason": "retour partiel"}'`}</Code><p className="mt-2"><code>Idempotency-Key</code> obligatoire. Le total remboursé ne peut pas dépasser le montant capturé.</p></section>
