@@ -59,6 +59,12 @@ describe("pricing & links", () => {
     expect(linkState((await getLink(l.slug))!)).toBe("inactive");
     await expect(startLinkCheckout(l.slug, { email: "a@b.co" })).rejects.toThrow(/plus actif|déjà utilisé/);
   });
+  it("link theme defaults to auto and only accepts light or dark", async () => {
+    for (const [input, stored] of [[undefined, "auto"], ["dark", "dark"], ["light", "light"], ["<script>", "auto"]] as const) {
+      const l = await createLink(org, A, { type: "fixed", amountMinor: 100000, theme: input });
+      expect((await getLink(l.slug))!.theme).toBe(stored);
+    }
+  });
   it("max uses, expiry and archiving are respected; cross-org archive denied", async () => {
     const l = await createLink(org, A, { type: "fixed", amountMinor: 100000, maxUses: 2 });
     for (const e of ["a@b.co", "c@d.co"]) await confirmPayment(await startLinkCheckout(l.slug, { email: e }), OK);

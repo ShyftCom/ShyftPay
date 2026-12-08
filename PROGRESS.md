@@ -250,3 +250,7 @@ No real SATIM/bank/card integration (needs docs+credentials). No KYB forms/doc u
 ## Serverless scheduler
 - `/api/cron/tick` (Bearer `CRON_SECRET`, 404 otherwise) drains due jobs; daily cron in `vercel.json`. Email and S3 storage adapters already existed: they need keys (docs/DEPLOYMENT.md, "Vercel").
 - Pending: Brevo account/key, S3 bucket, `CRON_SECRET` in Vercel; nothing verified against real providers.
+
+## Checkout light/dark — done
+- Payment link setting `payment_links.theme` (auto/light/dark; new schema column: applied by MIGRATE_ON_START on Vercel, otherwise run `npm run migrate` first). Buyer light/dark switch on /l/<slug> and /pay/<id> (`shyftpay-pay-theme`; buyer choice > link theme > app/device). public/pay-theme.js applies it before paint.
+- Browser-checked phone (375px) + laptop (1280px). Not covered: invoice page /i, embed card fields, theme on existing links (set at creation only).

@@ -194,4 +194,6 @@ create table if not exists checkout_attempts(id bigserial primary key, payment_i
 create index if not exists checkout_attempts_ip on checkout_attempts(ip_hash, created_at);
 create index if not exists checkout_attempts_device on checkout_attempts(device_hash, ipnet_hash, created_at);
 create index if not exists checkout_attempts_created on checkout_attempts(created_at);
+-- merchant's opening theme for a link's checkout pages ('auto' = buyer's device); the buyer can still switch
+alter table payment_links add column if not exists theme text not null default 'auto' check (theme in ('auto','light','dark'));
 `;

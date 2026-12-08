@@ -39,6 +39,6 @@ export default function CardForm({ action, l, amount, error, email, countries, s
       </fieldset>
       <button className="btn w-full !py-3 text-base">{l.pay} {amount}</button>
       <p className="flex items-start gap-2 text-xs text-zinc-500"><span aria-hidden>🔒</span><span>{l.secure}</span></p>
-      <div className="rounded-md bg-amber-50 p-3 text-xs text-amber-900"><b>Sandbox.</b> {l.sandbox}<div className="mt-2 flex flex-wrap gap-1">{TESTS.map(([n, t, s]) => <button type="button" key={n} onClick={() => fill(n, s)} className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] hover:bg-amber-100" aria-label={`${l.testCards} ${t}`}>{t}</button>)}</div></div>
+      <div className="rounded-md bg-amber-50 p-3 text-xs text-amber-900 dark:text-amber-200"><b>Sandbox.</b> {l.sandbox}<div className="mt-2 flex flex-wrap gap-1">{TESTS.map(([n, t, s]) => <button type="button" key={n} onClick={() => fill(n, s)} className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] hover:bg-amber-100 dark:bg-transparent dark:hover:bg-amber-100" aria-label={`${l.testCards} ${t}`}>{t}</button>)}</div></div>
     </form>);
 }

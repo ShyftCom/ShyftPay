@@ -55,20 +55,20 @@ export async function redeemCoupon(orgId: string, code: string, subtotal: number
 
 // ---------- payment links ----------
 const slug = () => randomBytes(9).toString("base64url");
-export type LinkInput = { type: "fixed" | "product"; amountMinor?: number; priceId?: string; quantity?: number; description?: string; category?: string; reusable?: boolean; maxUses?: number; expiresInDays?: number; requireEmail?: boolean };
+export type LinkInput = { type: "fixed" | "product"; amountMinor?: number; priceId?: string; quantity?: number; description?: string; category?: string; reusable?: boolean; maxUses?: number; expiresInDays?: number; requireEmail?: boolean; theme?: string };
 export async function createLink(orgId: string, a: Actor, i: LinkInput) {
   let price: { id: string; type: string } | undefined;
   if (i.type === "product") { price = (await q<{ id: string; type: string }>("select id,type from prices where id=$1 and org_id=$2 and active", [i.priceId, orgId]))[0]; if (!price) throw new Error("Prix introuvable"); if (price.type !== "one_time") throw new Error("Les liens n’acceptent que les prix ponctuels (utilisez un abonnement)"); }
   else if (!Number.isInteger(i.amountMinor) || (i.amountMinor ?? 0) < MIN) throw new Error("Montant invalide");
   const maxUses = i.reusable === false ? 1 : i.maxUses || null;
   const r = await q<{ id: string; slug: string }>(
-    `insert into payment_links(org_id,slug,type,amount_minor,price_id,quantity,description,category,reusable,max_uses,expires_at,require_email,created_by)
-     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, case when $11::int is null then null else now()+make_interval(days=>$11::int) end,$12,$13) returning id,slug`,
-    [orgId, slug(), i.type, i.type === "fixed" ? i.amountMinor : null, price?.id ?? null, Math.min(1000, Math.max(1, i.quantity ?? 1)), i.description ? text(i.description, 200) : null, cat(i.category), i.reusable !== false, maxUses, i.expiresInDays || null, i.requireEmail !== false, a.id]);
+    `insert into payment_links(org_id,slug,type,amount_minor,price_id,quantity,description,category,reusable,max_uses,expires_at,require_email,created_by,theme)
+     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, case when $11::int is null then null else now()+make_interval(days=>$11::int) end,$12,$13,$14) returning id,slug`,
+    [orgId, slug(), i.type, i.type === "fixed" ? i.amountMinor : null, price?.id ?? null, Math.min(1000, Math.max(1, i.quantity ?? 1)), i.description ? text(i.description, 200) : null, cat(i.category), i.reusable !== false, maxUses, i.expiresInDays || null, i.requireEmail !== false, a.id, i.theme === "light" || i.theme === "dark" ? i.theme : "auto"]);
   await audit({ actorId: a.id, role: a.role, action: "payment_link.created", resource: "payment_link", resourceId: r[0].id });
   return r[0];
 }
-export type LinkView = { id: string; org_id: string; slug: string; type: string; amount_minor: string | null; price_id: string | null; quantity: number; description: string | null; category: string; reusable: boolean; max_uses: number | null; uses: number; expires_at: string | null; require_email: boolean; active: boolean; org: string; unit: string | null; product: string | null };
+export type LinkView = { id: string; org_id: string; slug: string; type: string; amount_minor: string | null; price_id: string | null; quantity: number; description: string | null; category: string; reusable: boolean; max_uses: number | null; uses: number; expires_at: string | null; require_email: boolean; active: boolean; theme: string; org: string; unit: string | null; product: string | null };
 export async function getLink(slugV: string): Promise<LinkView | null> {
   if (!/^[\w-]{6,20}$/.test(slugV)) return null;
   return (await q<LinkView>("select l.*,o.name org,p.amount_minor unit,pr.name product from payment_links l join organizations o on o.id=l.org_id left join prices p on p.id=l.price_id left join products pr on pr.id=p.product_id where l.slug=$1", [slugV]))[0] ?? null;

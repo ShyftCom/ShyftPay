@@ -9,15 +9,16 @@ import CardForm, { type CardFormLabels, type SavedCard } from "@/components/Card
 import { getUser } from "@/lib/auth";
 import { listMethods, isVerified, savedCardsEnabled } from "@/lib/customer";
 import { CardLabel } from "@/components/CardBrand";
+import PayTheme from "@/components/PayTheme";
 import { pick, type L3 } from "@/lib/site";
 export const dynamic = "force-dynamic";
 const l = (fr: string, en: string, ar: string): L3 => ({ fr, en, ar });
 const COUNTRIES: [string, string][] = [["DZ", "Algérie"], ["FR", "France"], ["TN", "Tunisie"], ["MA", "Maroc"], ["LY", "Libye"], ["EG", "Égypte"], ["ES", "Espagne"], ["DE", "Allemagne"], ["GB", "Royaume-Uni"], ["US", "États-Unis"], ["CA", "Canada"]];
-type P = { id: string; amount_minor: string; currency: string; status: string; description: string | null; org: string; customer_email: string | null; card_brand: string | null; card_last4: string | null; card_exp_month: number | null; card_exp_year: number | null };
+type P = { id: string; amount_minor: string; currency: string; status: string; description: string | null; org: string; customer_email: string | null; card_brand: string | null; card_last4: string | null; card_exp_month: number | null; card_exp_year: number | null; theme: string | null };
 export default async function Checkout({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; err?: string; saved?: string }> }) {
   const { id } = await params; const { err, saved: savedFlag } = await searchParams; const { t, lang } = await getT(); const x = (v: L3) => pick(v, lang);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const p = (await q<P>("select p.id,p.amount_minor,p.currency,p.status,p.description,p.customer_email,p.card_brand,p.card_last4,p.card_exp_month,p.card_exp_year,o.name org from payments p join organizations o on o.id=p.org_id where p.id=$1", [id]))[0];
+  const p = (await q<P>("select p.id,p.amount_minor,p.currency,p.status,p.description,p.customer_email,p.card_brand,p.card_last4,p.card_exp_month,p.card_exp_year,o.name org,pl.theme from payments p join organizations o on o.id=p.org_id left join payment_links pl on pl.id=p.link_id where p.id=$1", [id]))[0];
   if (!p) notFound();
   const open = ["requires_payment_method", "failed"].includes(p.status), amount = money(p.amount_minor, p.currency, lang);
   const tok = (await q<{ access_token: string }>("select access_token from orders where payment_id=$1", [id]))[0]?.access_token;
@@ -30,7 +31,7 @@ export default async function Checkout({ params, searchParams }: { params: Promi
   return (
     <div className="min-h-screen md:grid md:grid-cols-2">
       <aside className="bg-zinc-50 px-6 py-8 dark:bg-zinc-900 md:flex md:justify-end md:px-12 md:py-16"><div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-between"><span className="flex items-center gap-2 font-semibold text-brand-700"><ShieldCheck size={18} /> ShyftPay</span><span className="flex items-center gap-2"><LangSwitch /><Sandbox /></span></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><span className="flex items-center gap-2 font-semibold text-brand-700"><ShieldCheck size={18} /> ShyftPay</span><span className="flex items-center gap-2"><PayTheme initial={p.theme} /><LangSwitch /><Sandbox /></span></div>
         <div><div className="text-sm text-zinc-500">{x(l("Payer", "Pay", "ادفع إلى"))} {p.org}</div><div className="mt-1 text-4xl font-semibold tabular-nums">{amount}</div></div>
         <div className="space-y-2 border-t pt-4 text-sm"><div className="flex justify-between gap-4"><span>{p.description ?? x(l("Paiement", "Payment", "دفعة"))}</span><span className="tabular-nums">{amount}</span></div><div className="flex justify-between border-t pt-2 font-medium"><span>{x(l("Total dû", "Total due", "الإجمالي"))}</span><span className="tabular-nums">{amount}</span></div></div>
         <p className="flex items-center gap-2 text-xs text-zinc-500"><Lock size={12} /> {x(l("Protection acheteur ShyftPay incluse sur les commandes éligibles", "ShyftPay buyer protection included on eligible orders", "حماية المشتري من شيفت باي مشمولة في الطلبات المؤهلة"))}</p>
@@ -39,7 +40,7 @@ export default async function Checkout({ params, searchParams }: { params: Promi
         {open && <><h1 className="text-lg font-semibold">{x(l("Payer par carte", "Pay by card", "الدفع بالبطاقة"))}</h1>
           {p.status === "failed" && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{t("ck.declined")}</p>}
           <CardForm action={pay.bind(null, id)} l={labels} amount={amount} error={err} email={cust?.email ?? p.customer_email ?? undefined} countries={COUNTRIES} saved={saved} mode={mode} /></>}
-        {p.status === "expired" && <p className="rounded bg-amber-50 p-3 text-sm text-amber-900">{x(l("Ce paiement a expiré. Demandez un nouveau lien au marchand.", "This payment has expired. Ask the merchant for a new link.", "انتهت صلاحية هذه الدفعة. اطلب رابطًا جديدًا من التاجر."))}</p>}
+        {p.status === "expired" && <p className="rounded bg-amber-50 p-3 text-sm text-amber-900 dark:text-amber-200">{x(l("Ce paiement a expiré. Demandez un nouveau lien au marchand.", "This payment has expired. Ask the merchant for a new link.", "انتهت صلاحية هذه الدفعة. اطلب رابطًا جديدًا من التاجر."))}</p>}
         {p.status === "requires_authentication" && (
           <div className="card space-y-3"><p className="text-sm">{t("ck.3ds")}</p>
             <div className="flex gap-2"><form action={authDecision.bind(null, id, true)}><button className="btn">{t("ck.approve")}</button></form><form action={authDecision.bind(null, id, false)}><button className="btn-ghost">{t("ck.deny")}</button></form></div></div>)}

@@ -33,7 +33,7 @@ export async function newCoupon(fd: FormData) {
 }
 export async function newLink(fd: FormData) {
   const u = await guard();
-  await run("/dashboard/links", () => createLink(u.org_id!, u, { type: g(fd, "price") ? "product" : "fixed", priceId: g(fd, "price") || undefined, amountMinor: g(fd, "amount") ? toMinor(g(fd, "amount")) : undefined, quantity: n(fd, "quantity"), description: g(fd, "description"), category: g(fd, "category"), reusable: g(fd, "mode") !== "single", maxUses: n(fd, "max_uses"), expiresInDays: n(fd, "days"), requireEmail: fd.get("require_email") === "on" }).then(() => undefined), "Lien créé");
+  await run("/dashboard/links", () => createLink(u.org_id!, u, { type: g(fd, "price") ? "product" : "fixed", priceId: g(fd, "price") || undefined, amountMinor: g(fd, "amount") ? toMinor(g(fd, "amount")) : undefined, quantity: n(fd, "quantity"), description: g(fd, "description"), category: g(fd, "category"), reusable: g(fd, "mode") !== "single", maxUses: n(fd, "max_uses"), expiresInDays: n(fd, "days"), requireEmail: fd.get("require_email") === "on", theme: g(fd, "theme") }).then(() => undefined), "Lien créé");
 }
 export async function newInvoice(fd: FormData) {
   const u = await guard(); let id = "";
