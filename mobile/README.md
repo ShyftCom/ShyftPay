@@ -15,6 +15,8 @@ npm install
 npx expo start          # scan the QR code with Expo Go
 ```
 
+Also runs in a browser for a quick look: `npx expo start --web` (the browser must be allowed to call the backend; the phone apps don't need that).
+
 The app points to `https://shyftpay.vercel.app` by default. To use another server (for example the web app running on your laptop), set:
 
 ```bash

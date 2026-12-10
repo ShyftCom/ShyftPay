@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 /** ShyftPay backend. Set EXPO_PUBLIC_API_URL to point at another environment (e.g. http://192.168.1.10:3000 for local dev). */
@@ -29,8 +30,12 @@ export class ApiError extends Error { constructor(public status: number, public 
 let token: string | null = null;
 let onSignedOut: (() => void) | null = null;
 export const setSignedOutHandler = (fn: () => void) => { onSignedOut = fn; };
-export async function loadToken() { token = await SecureStore.getItemAsync(KEY); return token; }
-async function saveToken(t: string | null) { token = t; if (t) await SecureStore.setItemAsync(KEY, t); else await SecureStore.deleteItemAsync(KEY); }
+/** Keychain on iOS/Android; sessionStorage on web (expo-secure-store has no web backend). Never throws: a storage failure just means signed out. */
+const store = Platform.OS === 'web'
+  ? { get: async () => globalThis.sessionStorage?.getItem(KEY) ?? null, set: async (v: string) => globalThis.sessionStorage?.setItem(KEY, v), del: async () => globalThis.sessionStorage?.removeItem(KEY) }
+  : { get: () => SecureStore.getItemAsync(KEY), set: (v: string) => SecureStore.setItemAsync(KEY, v), del: () => SecureStore.deleteItemAsync(KEY) };
+export async function loadToken() { try { token = await store.get(); } catch { token = null; } return token; }
+async function saveToken(t: string | null) { token = t; try { if (t) await store.set(t); else await store.del(); } catch { /* keep the in-memory token */ } }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, auth = token): Promise<T> {
   let res: Response;

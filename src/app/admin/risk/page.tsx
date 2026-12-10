@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { dt } from "@/lib/format";
 import { Shell, Stat, Badge } from "@/components/ui";
 import { adminNav } from "@/lib/nav";
-import { Panel, RefTable, Cell, LinkBtn, Pills, TD, TDM, TR } from "@/components/ref";
+import { Panel, RefTable, Cell, LinkBtn, Pills, TD, TDM, TR, KpiStrip } from "@/components/ref";
 import type { Signal } from "@/lib/risk";
 const FILTERS = ["", "open", "in_review", "escalated", "confirmed", "false_positive"];
 export default async function RiskHome({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
@@ -17,14 +17,14 @@ export default async function RiskHome({ searchParams }: { searchParams: Promise
   return (
     <Shell title="Risque & fraude" sub="Dossiers, évaluations et restrictions — les signaux déclenchent une revue humaine, jamais une décision irréversible." chip="SANDBOX" nav={adminNav} user={u}
       actions={<LinkBtn href="/admin/risk/rules">Règles, listes & restrictions <span className="material-symbols-outlined text-[16px]">arrow_forward</span></LinkBtn>}>
-      <div className="mb-space-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter"><Stat label="Dossiers ouverts" value={st.open} hint={`${st.stale} > 48 h`} /><Stat label="Escaladés (STR)" value={st.esc} /><Stat label="Évaluations 24 h" value={ev.n} hint={`${ev.b} blocages explicites`} /><Stat label="Restrictions actives" value={rs} /></div>
+      <div className="mb-4"><KpiStrip items={[{ label: "Dossiers ouverts", value: st.open, hint: `${st.stale} de plus de 48 h`, delta: Number(st.stale) ? "en retard" : undefined, tone: "warn" }, { label: "Escaladés (STR)", value: st.esc, tone: "bad", delta: Number(st.esc) ? "STR" : undefined }, { label: "Évaluations · 24 h", value: ev.n, hint: `${ev.b} blocage(s) explicite(s)`, delta: Number(ev.b) ? `${ev.b} bloqués` : undefined, tone: "bad" }, { label: "Restrictions actives", value: rs }]} /></div>
       <Panel title="Dossiers de risque" flush actions={<Pills items={FILTERS.map((x) => ({ href: x ? `/admin/risk?s=${x}` : "/admin/risk", label: x ? x.replaceAll("_", " ") : "tous", active: (s ?? "") === x }))} />}>
         <RefTable heads={["Marchand & sujet", "Catégorie", ["Score", "right"], ["Statut", "center"], "Date", ["", "right"]]} count={cases.length} empty="Aucun dossier de risque.">
           {cases.map((c, i) => (
             <tr key={c.id} className={TR}>
               <td className={TD}><Cell name={c.org ?? "—"} sub={c.subject_type} i={i} /></td>
               <td className={TD}><span className={`inline-flex items-center px-2 py-0.5 rounded font-label-sm text-[11px] font-semibold ${c.category === "aml" ? "bg-error/10 text-error" : "bg-surface-container-highest text-on-surface-variant"}`}>{c.category}</span></td>
-              <td className={`${TD} text-right font-metric-table text-label-md font-bold text-on-surface`}>{c.score ?? "—"}</td>
+              <td className={`${TD} text-right`}>{c.score == null ? "—" : <span className="inline-flex items-center gap-2"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-surface-container-high"><span className={`block h-full ${c.score >= 75 ? "bg-error" : c.score >= 60 ? "bg-warning" : "bg-tertiary"}`} style={{ width: `${Math.min(100, c.score)}%` }} /></span><span className={`mono font-semibold ${c.score >= 75 ? "text-error" : c.score >= 60 ? "text-warning" : "text-on-surface"}`}>{c.score}</span></span>}</td>
               <td className={`${TD} text-center`}><Badge s={c.status} /></td>
               <td className={TDM}>{dt(c.created_at)}</td>
               <td className={`${TD} text-right`}><LinkBtn href={`/admin/risk/${c.id}`}>Ouvrir</LinkBtn></td>

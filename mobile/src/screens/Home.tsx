@@ -29,7 +29,7 @@ export default function Home({ me, open, go }: { me: Me | null; open: (id: strin
           <Money minor={s.volume_30d} size={34} c="#fff" />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {[['Protected', s.held_total], ['Today', s.today], ['Fees', s.fees_30d]].map(([k, v]) => (
-              <View key={k as string} style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.14)', gap: 2 }}><T size={11} c="rgba(255,255,255,.8)">{k}</T><Money minor={v as number} size={14} c="#fff" /></View>))}
+              <View key={k as string} style={{ flex: 1, minWidth: 0, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.14)', gap: 2 }}><T size={11} c="rgba(255,255,255,.8)">{k}</T><Money minor={v as number} size={12.5} c="#fff" /></View>))}
           </View>
           <Pressable accessibilityRole="button" onPress={() => go('Money')} style={{ height: 44, borderRadius: 12, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="bank" size={16} color="#4A2BAF" /><T w="b" c="#4A2BAF">Settlements</T></Pressable>
         </View>
@@ -51,7 +51,7 @@ export default function Home({ me, open, go }: { me: Me | null; open: (id: strin
           {recent.length === 0 ? <T c={t.mu} size={13}>No payments yet. Create a payment link to get started.</T> : recent.map((p) => (
             <Pressable key={p.id} onPress={() => open(p.id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderStyle: 'dashed', borderColor: t.bd }}>
               <Avatar name={p.customer_email ?? p.description ?? '?'} size={32} />
-              <View style={{ flex: 1, minWidth: 0 }}><T w="s" size={13.5} lines={1}>{p.customer_email ?? p.description ?? 'Payment'}</T><T mono size={11} c={t.mu}>{when(p.created_at)} · {p.card_brand?.toUpperCase() ?? 'CARD'}</T></View>
+              <View style={{ flex: 1, minWidth: 0 }}><T w="s" size={13.5} lines={1}>{p.customer_email ?? p.description ?? 'Payment'}</T><T mono size={11} c={t.mu}>{when(p.created_at)} · {p.card_brand && p.card_brand !== 'unknown' ? p.card_brand.toUpperCase() : 'CARD'}</T></View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}><Money minor={p.amount} size={13.5} /><Badge status={p.order_status ?? p.status} /></View>
             </Pressable>))}
         </Card>

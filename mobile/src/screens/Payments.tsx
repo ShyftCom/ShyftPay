@@ -73,7 +73,7 @@ export function PaymentView({ id, back }: { id: string; back: () => void }) {
           {p.refunded > 0 && <Row k="Refunded" v={`− ${da(p.refunded)} DA`} />}
           <Row k="Net" v={<T mono w="b" c={t.gr}>{da(p.amount - p.fee - p.refunded)} DA</T>} />
           <Row k="Buyer" v={p.customer_email ?? '—'} />
-          <Row k="Card" v={p.card_last4 ? `${(p.card_brand ?? 'card').toUpperCase()} •••• ${p.card_last4}` : '—'} />
+          <Row k="Card" v={p.card_last4 ? `${p.card_brand && p.card_brand !== 'unknown' ? p.card_brand.toUpperCase() : 'Card'} •••• ${p.card_last4}` : '—'} />
           <Row k="Description" v={p.description ?? '—'} />
           <Row k="Date" v={new Date(p.created_at).toLocaleString()} />
         </Card>

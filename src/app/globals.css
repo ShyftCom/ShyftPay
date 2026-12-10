@@ -495,3 +495,8 @@ html:not(#sp27) .sp-grad-text { background: var(--sp-grad); -webkit-background-c
 @keyframes sp-float { 50% { transform: translateY(-10px); } }
 /* gradient buttons (primary-container → secondary-container) always carry white text, in both themes */
 html:not(#sp27) .from-primary-container.text-on-primary, html:not(#sp27) .bg-primary-container.text-on-primary-container { color: #fff; }
+/* 2027: panels, status pills with a dot, avatar cells */
+html:not(#sp27) .sp-panel { border-radius: 18px; box-shadow: inset 0 0 0 1px var(--k-outline-variant), var(--sp-sh); }
+html:not(#sp27) .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+html:not(#sp27) .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+html:not(#sp27) .sp-tk.sp-panel { background-color: var(--k-surface-container-low); }

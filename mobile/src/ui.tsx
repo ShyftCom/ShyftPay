@@ -13,12 +13,12 @@ export const Eyebrow = ({ children, c }: { children: ReactNode; c?: string }) =>
 /** Amount in DA, mono, with a lighter currency suffix. */
 export const Money = ({ minor, size = 22, c }: { minor: number; size?: number; c?: string }) => {
   const { t } = useTheme();
-  return <Text style={{ fontFamily: F.monoB, fontSize: size, letterSpacing: -size * 0.04, color: c ?? t.tx }}>{da(minor)}<Text style={{ fontFamily: F.mono, fontSize: Math.max(11, size * 0.42), color: c ? c : t.mu, letterSpacing: 0 }}> DA</Text></Text>;
+  return <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: F.monoB, fontSize: size, letterSpacing: -size * 0.04, color: c ?? t.tx }}>{da(minor)}<Text style={{ fontFamily: F.mono, fontSize: Math.max(11, size * 0.42), color: c ? c : t.mu, letterSpacing: 0 }}> DA</Text></Text>;
 };
 
 /** Purple → indigo gradient fill (absolute). */
 export const Grad = ({ radius = 12 }: { radius?: number }) => (
-  <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none">
+  <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} preserveAspectRatio="none">
     <Defs><LinearGradient id="g" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={GRAD[0]} /><Stop offset="1" stopColor={GRAD[1]} /></LinearGradient></Defs>
     <Rect x="0" y="0" width="100%" height="100%" rx={radius} ry={radius} fill="url(#g)" />
   </Svg>);
