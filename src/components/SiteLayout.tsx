@@ -18,18 +18,21 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   ];
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur dark:bg-zinc-900/90">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <header className="relative top-0 z-20 px-3 pt-3 sm:px-6 sm:pt-4 md:sticky">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-[18px] bg-surface-container-low px-4 py-2.5 shadow-[inset_0_0_0_1px_var(--k-outline-variant),var(--sp-sh)] backdrop-blur">
           <Link href="/" aria-label="ShyftPay" className="flex items-center"><Logo className="h-8 w-auto" /></Link>
-          <nav className="flex flex-wrap items-center gap-4 text-sm">{NAV.map(([h, n]) => <Link key={h} href={h} className="hover:text-brand-600">{t(n)}</Link>)}</nav>
+          <nav aria-label="Main" className="flex flex-1 flex-wrap items-center justify-center gap-1 text-sm font-semibold">{NAV.map(([h, n]) => <Link key={h} href={h} className="rounded-[10px] px-3 py-2 text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface">{t(n)}</Link>)}</nav>
           <div className="flex flex-wrap items-center gap-2"><LangSwitch /><ThemeToggle /><Sandbox /><Link className="btn-ghost" href="/login">{t(l("Connexion", "Sign in", "دخول"))}</Link><Link className="btn" href="/register">{t(l("Devenir marchand", "Become a merchant", "كن تاجرًا"))}</Link></div>
         </div>
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="border-t bg-zinc-50 dark:bg-zinc-900/50">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm sm:grid-cols-2 md:grid-cols-4">{cols.map(([h, links]) => <div key={h}><div className="mb-2 font-semibold">{h}</div><ul className="space-y-1">{links.map(([href, n]) => <li key={href}><Link className="text-zinc-600 hover:text-brand-600 dark:text-zinc-400" href={href}>{t(n)}</Link></li>)}</ul></div>)}</div>
-        <p className="mx-auto max-w-6xl px-4 pb-6 text-xs text-zinc-500">{t(l("ShyftPay est une plateforme non dépositaire en phase sandbox : aucun fonds réel, aucun service bancaire en production, aucune certification ou autorisation réglementaire n’est revendiquée.", "ShyftPay is a non-custodial platform in sandbox phase: no real funds, no live banking services, and no certification or regulatory authorization is claimed.", "شيفت باي منصة غير حافظة للأموال في مرحلة تجريبية: لا أموال حقيقية ولا خدمات بنكية فعلية ولا يُدّعى أي اعتماد أو ترخيص تنظيمي.")) } © ShyftPay</p>
+      <footer className="mt-10 border-t border-outline-variant bg-surface-container-low">
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-10 px-6 pt-12 pb-8 text-sm">
+          <div className="flex max-w-xs flex-col gap-3"><Logo className="h-9 w-auto self-start" /><p className="leading-relaxed text-on-surface-variant">{t(l("Paiements en ligne avec protection acheteur et vendeur, pensés pour l’Algérie. Une société ShyftCom.", "Online payments with buyer and seller protection, built for Algeria. A ShyftCom company.", "مدفوعات إلكترونية مع حماية المشتري والبائع، مصممة للجزائر. شركة من ShyftCom."))}</p></div>
+          <div className="flex flex-wrap gap-10">{cols.map(([h, links]) => <div key={h} className="min-w-[140px]"><div className="sp-eb mb-3">{h}</div><ul className="space-y-2">{links.map(([href, n]) => <li key={href}><Link className="text-on-surface-variant hover:text-primary" href={href}>{t(n)}</Link></li>)}</ul></div>)}</div>
+        </div>
+        <p className="mx-auto max-w-6xl border-t border-outline-variant px-6 py-5 text-xs leading-relaxed text-on-surface-variant">{t(l("ShyftPay est une plateforme non dépositaire en phase sandbox : aucun fonds réel, aucun service bancaire en production, aucune certification ou autorisation réglementaire n’est revendiquée.", "ShyftPay is a non-custodial platform in sandbox phase: no real funds, no live banking services, and no certification or regulatory authorization is claimed.", "شيفت باي منصة غير حافظة للأموال في مرحلة تجريبية: لا أموال حقيقية ولا خدمات بنكية فعلية ولا يُدّعى أي اعتماد أو ترخيص تنظيمي.")) } <span className="mono">© {new Date().getFullYear()} ShyftPay · Oran</span></p>
       </footer>
     </div>);
 }
-export const PageHead = ({ title, sub }: { title: string; sub?: string }) => <section className="site-hero mx-auto max-w-4xl px-4 pb-6 pt-14 text-center"><h1 className="text-4xl font-bold tracking-tight text-brand-900 dark:text-white">{title}</h1>{sub && <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">{sub}</p>}</section>;
+export const PageHead = ({ title, sub }: { title: string; sub?: string }) => <section className="site-hero sp-rise mx-auto max-w-4xl px-4 pb-6 pt-14 text-center"><h1 className="text-4xl font-bold tracking-tight text-brand-900 dark:text-white">{title}</h1>{sub && <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">{sub}</p>}</section>;

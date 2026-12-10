@@ -26,7 +26,7 @@ export async function Badge({ s }: { s: string }) {
 }
 export const Sandbox = () => <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Sandbox</span>;
 export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) => (
-  <div className="card min-w-0 p-space-md [container-type:inline-size]">
+  <div className="card sp-tk min-w-0 p-space-md [container-type:inline-size]">
     <div className="font-label-md text-label-md text-on-surface-variant">{label}</div>
     <div className="mt-space-xs font-metric-table font-bold text-on-surface tracking-tight whitespace-nowrap text-[clamp(15px,9.5cqw,24px)] leading-8">{value}</div>
     {hint && <div className="mt-space-sm font-label-sm text-label-sm text-outline">{hint}</div>}

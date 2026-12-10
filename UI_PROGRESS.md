@@ -29,3 +29,7 @@ Refs: Stitch zips in ~/Downloads (`stitch_fintech_banking_platform_dashboard*.zi
 
 ## Auth pages
 - login, register (backend chat, `AuthShell`), and now forgot, reset/[token], login/mfa on the same `AuthShell` (`social={false}` hides the Google button/terms). Light theme there follows the backend chat's Stripe-style palette; dark uses Obsidian Kinetic tokens. Checked light, dark and 375px. Not restyled: customer-login (uses SiteLayout), security/setup (inside Shell).
+
+## ShyftPay 2027 (supersedes the look above, nothing removed)
+- Tokens/components: last section of `globals.css`. Landing `/` rebuilt; SiteLayout header (floating rounded bar, sticky from md) and footer restyled; `Stat` cards get corner ticks.
+- Checked in a browser (Google Fonts blocked in that session, so fallback fonts): landing light (1280) + phone (390, no horizontal overflow), login dark, app shell light + dark. Not re-checked page by page: admin bodies, /pay, /track, merchant sub-pages (they inherit tokens).
