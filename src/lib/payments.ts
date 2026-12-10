@@ -13,7 +13,7 @@ import type { NetContext } from "./netsignals";
 import { emailTo, notifyOrg } from "./notify";
 import { fmtMoney } from "./mail-templates";
 
-export const FEE_BPS = 150; // 1.50% sandbox default; snapshotted per payment (never retroactive)
+export const FEE_BPS = 250; // 2.50% platform rate; snapshotted per payment (never retroactive)
 export type PStatus = "requires_payment_method"|"processing"|"requires_authentication"|"succeeded"|"failed"|"cancelled"|"expired"|"partially_refunded"|"refunded";
 const T: Record<PStatus, PStatus[]> = {
   requires_payment_method: ["processing", "cancelled", "expired"],

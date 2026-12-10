@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { q, num } from "@/lib/db";
 import { seed } from "@/lib/seed";
-import { createPayment, confirmPayment } from "@/lib/payments";
+import { createPayment, confirmPayment, FEE_BPS } from "@/lib/payments";
 import { addShipment, recordShipmentEvent, openDispute, resolveDispute, requestSettlement, confirmSettlement, accelerateProtection, eligibility } from "@/lib/protection";
 import { trialBalance } from "@/lib/ledger";
 
@@ -70,7 +70,7 @@ describe("buyer protection", () => {
     await accelerateProtection(FIN, o.id);
     const sid = await requestSettlement(A(), o.id);
     const amt = num((await q<{ a: string }>("select amount_minor a from settlements where id=$1", [sid]))[0].a);
-    expect(amt).toBe((200000 - 3000) - (50000 - 750));
+    expect(amt).toBe((200000 - (200000 * FEE_BPS) / 10_000) - (50000 - (50000 * FEE_BPS) / 10_000)); // fee follows FEE_BPS (2.5 %: 5000 and 1250)
     await confirmSettlement(FIN, sid);
     await expect(openDispute(o.access_token, "damaged", "Trop tard pour ouvrir un litige")).rejects.toThrow(/expirée|réglé/);
   });
